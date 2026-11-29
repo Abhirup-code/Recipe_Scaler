@@ -45,6 +45,11 @@ const QTY_RE = new RegExp(
   `^(?:(\\d+)\\s+(\\d+)\\s*/\\s*(\\d+)|(\\d+)\\s*([${VULGAR_CHARS}])|(\\d+)\\s*/\\s*(\\d+)|([${VULGAR_CHARS}])|(\\d+(?:[.,]\\d+)?))`,
 );
 
+// The tail of a range, built from the same fraction set the amounts are read with. Writing the
+// characters out by hand left six of the fifteen out (⅕⅖⅗⅘⅙⅚), so "1 to 1⅕ cups flour" had the
+// range only half removed and the leftover fraction became part of the ingredient's name.
+const RANGE_TAIL = new RegExp(`^\\s*(?:-|–|to)\\s*[\\d.,/${VULGAR_CHARS} ]+`);
+
 /** Read a leading amount: "1 1/2", "1½", "3/4", "¾", "2.5", "2,5". Ranges ("2-3") use the first number. */
 export function parseQuantity(text: string): { qty: number; rest: string } | null {
   const m = QTY_RE.exec(text);
@@ -57,7 +62,7 @@ export function parseQuantity(text: string): { qty: number; rest: string } | nul
   else qty = Number(m[9]!.replace(",", "."));
   if (!Number.isFinite(qty) || qty <= 0) return null;
   let rest = text.slice(m[0].length);
-  rest = rest.replace(/^\s*(?:-|–|to)\s*[\d.,/½⅓⅔¼¾⅛⅜⅝⅞ ]+/, ""); // drop the end of a range
+  rest = rest.replace(RANGE_TAIL, ""); // drop the end of a range
   return { qty, rest: rest.trim() };
 }
 

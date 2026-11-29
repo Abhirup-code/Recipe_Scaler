@@ -279,3 +279,19 @@ describe("density applies to any volume, not only cups", () => {
     expect(parseIngredient("1 cup chopped celery").gramsPerCup).toBeUndefined();
   });
 })
+
+describe("the end of a range is removed whatever fraction it uses", () => {
+  it.each([
+    ["1 to 1⅕ cups flour", "flour"],
+    ["2-3 cloves garlic", "garlic"],
+    ["1 to 1½ cups milk", "milk"],
+    ["⅓ to ⅚ cup water", "water"],
+  ])("reads %s", (line, name) => {
+    expect(parseIngredient(line).name).toBe(name);
+  });
+
+  it("keeps the first number of the range", () => {
+    expect(parseIngredient("2-3 cloves garlic").qty).toBe(2);
+    expect(parseIngredient("1 to 1⅕ cups flour").unit).toBe("cup");
+  });
+})
