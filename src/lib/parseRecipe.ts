@@ -60,11 +60,17 @@ export function parseQuantity(text: string): { qty: number; rest: string } | nul
   return { qty, rest: rest.trim() };
 }
 
+// Case matters for exactly one pair of abbreviations: in recipe shorthand T is a tablespoon and
+// t is a teaspoon, so matching those loosely would silently triple an amount. C, L and G have no
+// such partner, and treating them as case-sensitive meant "1 C flour", "2 L water" and
+// "500 G sugar" were read as unitless amounts with the letter left stuck to the ingredient name.
+const CASE_SENSITIVE: ReadonlySet<string> = new Set(["t", "T"]);
+
 function parseUnit(text: string): { unit: Unit; rest: string } | null {
   for (const [unit, words] of UNIT_WORDS) {
     for (const word of words) {
-      // Single letters (t, T, c, g, l) only count as units when written exactly, followed by a space or dot.
-      const flags = word.length === 1 ? "" : "i";
+      // A single letter only counts as a unit when followed by a space or a dot.
+      const flags = CASE_SENSITIVE.has(word) ? "" : "i";
       const re = new RegExp(`^${word}\\.?(?=\\s|$)`, flags);
       const m = re.exec(text);
       if (m) return { unit, rest: text.slice(m[0].length).trim().replace(/^of\s+/i, "") };

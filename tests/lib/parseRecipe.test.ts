@@ -224,3 +224,30 @@ describe("step timers written the way recipes write them", () => {
     expect(stepMinutes("Marinate 2 days")).toBeUndefined();
   });
 })
+
+describe("single-letter units written in capitals", () => {
+  it.each([
+    ["1 C flour", "cup"],
+    ["2 L water", "l"],
+    ["500 G sugar", "g"],
+    ["250 ML milk", "ml"],
+  ])("reads %s", (line, unit) => {
+    expect(parseIngredient(line).unit).toBe(unit);
+  });
+
+  it("does not leave the letter stuck to the name", () => {
+    expect(parseIngredient("1 C flour").name).toBe("flour");
+    expect(parseIngredient("500 G sugar").name).toBe("sugar");
+  });
+
+  it("still tells a tablespoon from a teaspoon by case", () => {
+    // The one pair where case carries the meaning. Matching these loosely would triple an amount.
+    expect(parseIngredient("1 T salt").unit).toBe("tbsp");
+    expect(parseIngredient("1 t salt").unit).toBe("tsp");
+  });
+
+  it("still does not mistake a longer word for a single-letter unit", () => {
+    expect(parseIngredient("2 lb beef").unit).toBe("lb");
+    expect(parseIngredient("1 large onion").unit).toBeUndefined();
+  });
+})
