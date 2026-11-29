@@ -66,3 +66,30 @@ describe("pantry", () => {
     expect(rankRecipes([z, y, x], new Set(["eggs"])).map((m) => m.recipe.slug)).toEqual(["x", "z", "y"]);
   });
 });
+
+describe("the tickable list matches what matching actually asks for", () => {
+  const recipe = {
+    slug: "g", name: "G", servings: 2,
+    ingredients: [
+      { name: "Tomatoes", qty: 2 },
+      { name: "Parsley" },
+      { name: "Salt", qty: 1, unit: "tsp" },
+    ],
+    steps: [],
+  } as unknown as Recipe;
+
+  it("does not offer an ingredient that has no amount", () => {
+    // "Parsley" with no amount is a to-taste garnish: matching never counts it as missing,
+    // so ticking it did nothing and looked like the tick had failed.
+    expect(pantryItems([recipe])).toEqual(["tomatoes"]);
+  });
+
+  it("ticking everything on the list leaves nothing missing", () => {
+    const everything = new Set(pantryItems([recipe]));
+    expect(matchRecipe(recipe, everything).missing).toEqual([]);
+  });
+
+  it("still leaves the basics off the list", () => {
+    expect(pantryItems([recipe])).not.toContain("salt");
+  });
+})

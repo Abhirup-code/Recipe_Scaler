@@ -15,16 +15,25 @@ export function pantryKey(name: string): string {
     .join(" ");
 }
 
-/** Every ingredient a recipe needs in a real amount ("to taste" garnishes are optional). */
-function required(recipe: Recipe): string[] {
+/**
+ * The pantry keys one recipe is matched on. Ingredients with no amount are "to taste"
+ * garnishes and never count as missing, so they are not part of the question.
+ */
+function countedKeys(recipe: Recipe): string[] {
   const keys = recipe.ingredients.filter((i) => i.qty !== undefined).map((i) => pantryKey(i.name));
   return [...new Set(keys)].filter((k) => !BASICS.has(k));
 }
 
-/** Everything you could tick, across all recipes, alphabetically. */
+/**
+ * Everything you could tick, across all recipes, alphabetically.
+ *
+ * This is the same set the matching uses. It used to be built from every ingredient, amount or
+ * not, so the list offered items that matching ignores: you could tick "garnish parsley" and
+ * watch nothing change, with no way to tell that from the tick not having worked.
+ */
 export function pantryItems(recipes: Recipe[]): string[] {
-  const keys = recipes.flatMap((r) => r.ingredients.map((i) => pantryKey(i.name)));
-  return [...new Set(keys)].filter((k) => !BASICS.has(k)).sort((a, b) => a.localeCompare(b));
+  const keys = recipes.flatMap(countedKeys);
+  return [...new Set(keys)].sort((a, b) => a.localeCompare(b));
 }
 
 export interface PantryMatch {
@@ -34,7 +43,7 @@ export interface PantryMatch {
 }
 
 export function matchRecipe(recipe: Recipe, pantry: ReadonlySet<string>): PantryMatch {
-  const needs = required(recipe);
+  const needs = countedKeys(recipe);
   return {
     recipe,
     have: needs.filter((k) => pantry.has(k)),
