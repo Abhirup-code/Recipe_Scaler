@@ -1,4 +1,4 @@
-import { MAX_SERVINGS } from "./limits";
+import { MAX_SERVINGS, MIN_SERVINGS } from "./limits";
 import type { UnitSystem } from "./types";
 
 export interface SharedView {
@@ -23,7 +23,9 @@ export function readSharedView(search: string): SharedView {
   const raw = params.get("servings");
   if (raw !== null && raw.trim() !== "") {
     const servings = Number(raw);
-    if (Number.isFinite(servings) && servings >= 0.5 && servings <= MAX_SERVINGS) {
+    // The floor used to be a hard-coded 0.5, below the minimum the stepper enforces, so a link
+    // could open a recipe at half a serving and the controls offered no way back to it.
+    if (Number.isFinite(servings) && servings >= MIN_SERVINGS && servings <= MAX_SERVINGS) {
       view.servings = Math.round(servings * 100) / 100;
     }
   }
