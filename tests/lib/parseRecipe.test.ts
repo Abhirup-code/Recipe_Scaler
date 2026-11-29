@@ -192,3 +192,35 @@ describe("recipeToText", () => {
     });
   });
 });
+
+describe("step timers written the way recipes write them", () => {
+  it("reads a mixed number", () => {
+    // Used to match at the "2" and time the rise at two hours.
+    expect(stepMinutes("Let the dough rise for 1 1/2 hours")).toBe(90);
+  });
+
+  it("reads a vulgar fraction", () => {
+    // Used to match nothing, so the step got no timer at all.
+    expect(stepMinutes("Let the dough rise for 1½ hours")).toBe(90);
+    expect(stepMinutes("Chill for ¾ hour")).toBe(45);
+  });
+
+  it("reads a decimal", () => {
+    expect(stepMinutes("Simmer 1.5 hours")).toBe(90);
+  });
+
+  it("still times the shorter end of a range", () => {
+    expect(stepMinutes("Simmer for 10-12 minutes")).toBe(10);
+    expect(stepMinutes("Chill 2 to 3 hours")).toBe(120);
+  });
+
+  it("still adds hours and minutes in one step", () => {
+    expect(stepMinutes("Bake 1 hour 30 minutes")).toBe(90);
+    expect(stepMinutes("Rest 10 minutes, then bake 1 hour")).toBe(70);
+  });
+
+  it("still ignores a step with no duration in it", () => {
+    expect(stepMinutes("Preheat the oven to 425 degrees")).toBeUndefined();
+    expect(stepMinutes("Marinate 2 days")).toBeUndefined();
+  });
+})

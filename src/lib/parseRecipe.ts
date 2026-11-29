@@ -110,11 +110,21 @@ export function parseIngredient(line: string): Ingredient {
   return ingredient;
 }
 
-/** A timer for a step that says how long: "simmer for 10-12 minutes", "bake 1 hour". */
+// The same shapes of number the ingredient parser already reads. The old duration patterns
+// understood only plain digits, so "1 1/2 hours" matched at the "2" and timed 2 hours, and
+// "1½ hours" matched nothing at all. Both are ordinary ways to write a rising time.
+const AMOUNT = `(?:\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*[${VULGAR_CHARS}]|\\d+\\s*/\\s*\\d+|[${VULGAR_CHARS}]|\\d+(?:[.,]\\d+)?)`;
+const RANGE = `(?:\\s*(?:-|–|to)\\s*${AMOUNT})?`; // "10-12 minutes" times the shorter one
+const HOURS = new RegExp(`(${AMOUNT})${RANGE}\\s*(?:hours?|hrs?)\\b`, "i");
+const MINUTES = new RegExp(`(${AMOUNT})${RANGE}\\s*(?:minutes?|mins?)\\b`, "i");
+
+/** A timer for a step that says how long: "simmer for 10-12 minutes", "rise for 1½ hours". */
 export function stepMinutes(text: string): number | undefined {
-  const hours = /(\d+(?:\.\d+)?)\s*(?:-|–|to)?\s*(?:\d+(?:\.\d+)?)?\s*(?:hours?|hrs?)\b/i.exec(text);
-  const minutes = /(\d+)\s*(?:-|–|to)?\s*(?:\d+)?\s*(?:minutes?|mins?)\b/i.exec(text);
-  const total = (hours ? Number(hours[1]) * 60 : 0) + (minutes ? Number(minutes[1]) : 0);
+  const hours = HOURS.exec(text);
+  const minutes = MINUTES.exec(text);
+  const inHours = hours ? (parseQuantity(hours[1]!)?.qty ?? 0) : 0;
+  const inMinutes = minutes ? (parseQuantity(minutes[1]!)?.qty ?? 0) : 0;
+  const total = Math.round(inHours * 60 + inMinutes);
   return total > 0 && total <= 24 * 60 ? total : undefined;
 }
 
