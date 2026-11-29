@@ -55,6 +55,11 @@ export function buildShoppingList(
         gramsPerCup: ing.gramsPerCup,
         recipes: new Set<string>(),
       };
+      // The density came from whichever recipe happened to be first in the list. If that one
+      // did not carry it, the merged line fell back to millilitres even though a later recipe
+      // knew the weight, so the same two recipes gave different answers depending on the order
+      // they were added in.
+      bucket.gramsPerCup ??= ing.gramsPerCup;
       if (ing.qty !== undefined) bucket.base += toBase(ing.qty * factor, ing.unit ?? "piece");
       bucket.recipes.add(recipe.name);
       buckets.set(key, bucket);

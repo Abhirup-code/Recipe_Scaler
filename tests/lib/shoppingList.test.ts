@@ -84,3 +84,31 @@ describe("shopping list", () => {
     expect(listToText(items)).toContain("- salt");
   });
 });
+
+describe("a merged line does not depend on which recipe came first", () => {
+  const plain = {
+    slug: "plain", name: "Plain", servings: 4,
+    ingredients: [{ name: "Flour", qty: 2, unit: "tbsp" }], steps: [],
+  } as unknown as Recipe;
+  const withDensity = {
+    slug: "dense", name: "Dense", servings: 4,
+    ingredients: [{ name: "Flour", qty: 1, unit: "cup", gramsPerCup: 125 }], steps: [],
+  } as unknown as Recipe;
+
+  const flour = (recipes: Recipe[]) =>
+    buildShoppingList(
+      recipes.map((r) => ({ slug: r.slug, servings: 4 })),
+      recipes,
+      "metric",
+    ).find((i) => i.name.toLowerCase() === "flour");
+
+  it("weighs the flour whichever recipe is added first", () => {
+    expect(flour([withDensity, plain])?.unit).toBe("g");
+    // This one used to come back in millilitres, from the same two recipes.
+    expect(flour([plain, withDensity])?.unit).toBe("g");
+  });
+
+  it("gives the same amount either way", () => {
+    expect(flour([plain, withDensity])?.amount).toBe(flour([withDensity, plain])?.amount);
+  });
+})
