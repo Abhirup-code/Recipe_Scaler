@@ -1,4 +1,5 @@
 import { formatAmount, formatDecimal, formatFraction, roundCount, unitLabel } from "@/lib/format";
+import { ROUNDS_UP_TO_NEXT_SCALE, convert } from "@/lib/units";
 
 describe("formatFraction", () => {
   it.each([
@@ -87,3 +88,31 @@ describe("counted ingredients round like a cook would", () => {
     expect(formatAmount(1.625, "cup", "us")).toBe("1⅝");
   });
 });
+
+describe("rounding never pushes an amount past its own scale", () => {
+  it("shows just under a kilogram as kilograms, not 1000 g", () => {
+    // 998 g used to pick grams and then round to "1000 g".
+    const amount = convert({ qty: 998, unit: "g" }, "metric");
+    expect(amount.unit).toBe("kg");
+    expect(formatAmount(amount.qty, amount.unit, "metric")).toBe("1");
+  });
+
+  it("shows just under a litre as litres, not 1000 ml", () => {
+    const amount = convert({ qty: 998, unit: "ml" }, "metric");
+    expect(amount.unit).toBe("l");
+    expect(formatAmount(amount.qty, amount.unit, "metric")).toBe("1");
+  });
+
+  it("leaves an amount that does not round up in the smaller unit", () => {
+    const amount = convert({ qty: 997, unit: "g" }, "metric");
+    expect(amount.unit).toBe("g");
+    expect(formatAmount(amount.qty, amount.unit, "metric")).toBe("995");
+  });
+
+  it("holds the threshold to what formatDecimal actually does", () => {
+    // The constant and the rounding rule are two statements of one fact. If formatDecimal
+    // changes, this fails rather than letting "1000 g" come back quietly.
+    expect(formatDecimal(ROUNDS_UP_TO_NEXT_SCALE)).toBe("1000");
+    expect(formatDecimal(ROUNDS_UP_TO_NEXT_SCALE - 0.1)).not.toBe("1000");
+  });
+})
