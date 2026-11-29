@@ -1,4 +1,4 @@
-import { backupJson, restoreBackup } from "@/lib/myRecipes";
+import { MAX_RECIPES, backupJson, restoreBackup } from "@/lib/myRecipes";
 import type { Recipe } from "@/lib/types";
 
 const recipe = (id: string, name = id): Recipe => ({
@@ -62,3 +62,30 @@ describe("backup and restore", () => {
     if (!result.ok) expect(result.error).toContain(message);
   });
 });
+
+describe("a backup larger than this device will hold", () => {
+  const recipe = (n: number) => ({
+    slug: `my-${n.toString(36)}`, name: "R", servings: 4,
+    ingredients: [{ name: "a", qty: 1 }], steps: [{ text: "s" }],
+  });
+  const backupOf = (count: number) =>
+    JSON.stringify({ app: "recipe-scaler", version: 1, exportedAt: "2026-01-01", recipes: Array.from({ length: count }, (_, i) => recipe(i)) });
+
+  it("is refused rather than accepted and lost later", () => {
+    // Four thousand small recipes fit well inside the byte cap and were all accepted.
+    const result = restoreBackup(backupOf(MAX_RECIPES + 1), []);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain("more than this device will hold");
+  });
+
+  it("counts what is already here", () => {
+    const existing = Array.from({ length: MAX_RECIPES - 1 }, (_, i) => recipe(i + 10_000)) as never[];
+    expect(restoreBackup(backupOf(2), existing).ok).toBe(false);
+  });
+
+  it("still accepts a backup that fits", () => {
+    const result = restoreBackup(backupOf(10), []);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.added).toBe(10);
+  });
+})

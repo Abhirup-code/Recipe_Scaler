@@ -95,6 +95,15 @@ export const BACKUP_APP = "recipe-scaler";
 export const BACKUP_VERSION = 1;
 export const MAX_BACKUP_BYTES = 2_000_000;
 
+/**
+ * How many imported recipes this device will hold.
+ *
+ * The byte cap bounds the file, not the number of recipes in it: four thousand small ones fit
+ * in 400 KB and were all accepted. That is past what the browser will store and far past what
+ * any of these pages can render pleasantly, and the failure arrived later and somewhere else.
+ */
+export const MAX_RECIPES = 500;
+
 export interface Backup {
   app: typeof BACKUP_APP;
   version: number;
@@ -142,6 +151,12 @@ export function restoreBackup(text: string, existing: Recipe[]): RestoreResult {
       have.add(item.slug);
       added.push(item);
     }
+  }
+  if (existing.length + added.length > MAX_RECIPES) {
+    return {
+      ok: false,
+      error: `That backup would leave you with more than ${MAX_RECIPES} recipes, which is more than this device will hold. Nothing was changed.`,
+    };
   }
   return { ok: true, recipes: [...existing, ...added], added: added.length, alreadyHere, invalid };
 }
