@@ -40,9 +40,11 @@ export function createStore<T>(key: string, fallback: T) {
     getServerSnapshot(): T {
       return fallback;
     },
-    set(value: T) {
-      writeJson(key, value);
+    /** Returns false when storage refused the write, so the value is live but not saved. */
+    set(value: T): boolean {
+      const saved = writeJson(key, value);
       notify();
+      return saved;
     },
   };
 }

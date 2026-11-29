@@ -20,3 +20,22 @@ describe("safe storage", () => {
     spy.mockRestore();
   });
 });
+
+describe("a save that storage refuses", () => {
+  it("reports false instead of looking like a success", () => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => {
+      throw new DOMException("QuotaExceededError", "QuotaExceededError");
+    };
+    try {
+      expect(writeJson("probe:refused", { a: 1 })).toBe(false);
+    } finally {
+      Storage.prototype.setItem = setItem;
+    }
+  });
+
+  it("reports true when it worked", () => {
+    expect(writeJson("probe:ok", { a: 1 })).toBe(true);
+    expect(readJson("probe:ok", null)).toEqual({ a: 1 });
+  });
+})

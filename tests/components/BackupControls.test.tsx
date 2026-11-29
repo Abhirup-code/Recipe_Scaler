@@ -86,3 +86,28 @@ describe("BackupControls", () => {
     expect(text).not.toHaveBeenCalled();
   });
 });
+
+describe("a restore that cannot be saved", () => {
+  it("says so instead of reporting success", async () => {
+    const setItem = Storage.prototype.setItem;
+    const backup = JSON.stringify({
+      app: "recipe-scaler",
+      version: 1,
+      exportedAt: "2026-01-01T00:00:00.000Z",
+      recipes: [{ slug: "my-a1", name: "A", servings: 4, ingredients: [{ name: "x", qty: 1 }], steps: [{ text: "s" }] }],
+    });
+    render(<BackupControls recipes={[]} />);
+    Storage.prototype.setItem = () => {
+      throw new DOMException("QuotaExceededError", "QuotaExceededError");
+    };
+    try {
+      await userEvent.upload(
+        screen.getByLabelText("Restore from backup"),
+        new File([backup], "backup.json", { type: "application/json" }),
+      );
+      expect(await screen.findByRole("status")).toHaveTextContent(/would not save/i);
+    } finally {
+      Storage.prototype.setItem = setItem;
+    }
+  });
+})
