@@ -263,7 +263,10 @@ const TEXT_FRACTIONS: ReadonlyArray<readonly [number, string]> = [
 export function amountText(qty: number): string {
   const whole = Math.floor(qty + 1e-9);
   const rest = qty - whole;
-  if (rest < 0.002) return String(whole);
+  // An amount under 0.002 with no whole part used to come out as "0". Written back into the
+  // text form and read again, parseQuantity rejects a zero, so the whole line lost its amount
+  // and the "0" became the first word of the ingredient's name.
+  if (rest < 0.002 && whole > 0) return String(whole);
   const match = TEXT_FRACTIONS.find(([v]) => Math.abs(rest - v) < 0.002);
   if (match) return whole ? `${whole} ${match[1]}` : match[1];
   return String(Math.round(qty * 1000) / 1000);

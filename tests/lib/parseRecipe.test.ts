@@ -295,3 +295,28 @@ describe("the end of a range is removed whatever fraction it uses", () => {
     expect(parseIngredient("1 to 1⅕ cups flour").unit).toBe("cup");
   });
 })
+
+describe("a very small amount survives being written out and read back", () => {
+  it("never writes a positive amount as zero", () => {
+    expect(amountText(0.001)).not.toBe("0");
+    expect(amountText(0.0015)).not.toBe("0");
+  });
+
+  it("keeps the amount through a round trip", () => {
+    // "0 g saffron" reads back with no amount at all, and the "0" becomes part of the name.
+    const recipe = {
+      name: "Tiny", servings: 4,
+      ingredients: [{ qty: 0.001, unit: "g" as const, name: "saffron" }],
+      steps: [{ text: "Stir" }],
+    };
+    const again = parseRecipeText(recipeToText(recipe));
+    expect(again.ingredients[0]?.name).toBe("saffron");
+    expect(again.ingredients[0]?.qty).toBeGreaterThan(0);
+  });
+
+  it("still writes whole numbers plainly", () => {
+    expect(amountText(3)).toBe("3");
+    expect(amountText(2.5)).toBe("2 1/2");
+    expect(amountText(1.0001)).toBe("1");
+  });
+})
