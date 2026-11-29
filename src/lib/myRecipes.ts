@@ -1,5 +1,6 @@
 import { recipes as builtIn } from "@/data/recipes";
 import { MAX_SERVINGS } from "./limits";
+import { MAX_INGREDIENTS, MAX_STEPS } from "./parseRecipe";
 import { removeEntry } from "./shoppingList";
 import { createStore } from "./store";
 import { shoppingListStore } from "./stores";
@@ -46,8 +47,13 @@ export function isMyRecipe(v: unknown): v is Recipe {
     r.servings >= 1 &&
     r.servings <= MAX_SERVINGS &&
     Array.isArray(r.ingredients) &&
+    // The importer caps what one recipe may hold, but nothing held stored data to the same
+    // shape. A backup file or a hand-edited storage entry could carry a recipe with fifty
+    // thousand steps, and every page that renders it would try to.
+    r.ingredients.length <= MAX_INGREDIENTS &&
     r.ingredients.every(isIngredient) &&
     Array.isArray(r.steps) &&
+    r.steps.length <= MAX_STEPS &&
     r.steps.every(isStep)
   );
 }

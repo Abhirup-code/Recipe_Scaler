@@ -1,4 +1,5 @@
-import { MAX_RECIPES, backupJson, restoreBackup } from "@/lib/myRecipes";
+import { MAX_INGREDIENTS, MAX_STEPS } from "@/lib/parseRecipe";
+import { MAX_RECIPES, backupJson, isMyRecipe, restoreBackup } from "@/lib/myRecipes";
 import type { Recipe } from "@/lib/types";
 
 const recipe = (id: string, name = id): Recipe => ({
@@ -87,5 +88,25 @@ describe("a backup larger than this device will hold", () => {
     const result = restoreBackup(backupOf(10), []);
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.added).toBe(10);
+  });
+})
+
+describe("a stored recipe is held to the shape the importer produces", () => {
+  const oversized = (ingredients: number, steps: number) => ({
+    slug: "my-big", name: "Big", servings: 4,
+    ingredients: Array.from({ length: ingredients }, () => ({ name: "a", qty: 1 })),
+    steps: Array.from({ length: steps }, () => ({ text: "s" })),
+  });
+
+  it("rejects more ingredients than the importer would ever make", () => {
+    expect(isMyRecipe(oversized(MAX_INGREDIENTS + 1, 1))).toBe(false);
+  });
+
+  it("rejects more steps than the importer would ever make", () => {
+    expect(isMyRecipe(oversized(1, MAX_STEPS + 1))).toBe(false);
+  });
+
+  it("accepts one right at the limit", () => {
+    expect(isMyRecipe(oversized(MAX_INGREDIENTS, MAX_STEPS))).toBe(true);
   });
 })

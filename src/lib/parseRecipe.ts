@@ -2,6 +2,9 @@ import type { Ingredient, Recipe, Step, Unit } from "./types";
 import { kindOf } from "./units";
 
 export const MAX_RECIPE_TEXT = 20_000;
+/** What one imported recipe may hold. The stored-recipe validator holds saved data to the same shape. */
+export const MAX_INGREDIENTS = 100;
+export const MAX_STEPS = 60;
 
 const VULGAR: Record<string, number> = {
   "½": 1 / 2, "⅓": 1 / 3, "⅔": 2 / 3, "¼": 1 / 4, "¾": 3 / 4, "⅕": 1 / 5,
@@ -230,7 +233,7 @@ export function parseRecipeText(input: string): ParsedRecipe {
       } the same when you scale.`,
     );
   }
-  return { name: name.slice(0, 120), servings, ingredients: ingredients.slice(0, 100), steps: steps.slice(0, 60), warnings };
+  return { name: name.slice(0, 120), servings, ingredients: ingredients.slice(0, MAX_INGREDIENTS), steps: steps.slice(0, MAX_STEPS), warnings };
 }
 
 /** Make a stored recipe from a parse. Imported recipes have no photo and live only on this device. */
