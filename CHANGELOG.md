@@ -45,6 +45,14 @@ All notable changes to Recipe Scaler are listed here. The format follows
 - The substitute patterns are compiled once instead of on every lookup, and the keys are escaped
   into them.
 
+### Security
+- next raised from 16.4.3 to 16.4.6, ahead of the usual dependency cooldown, for seven advisories
+  against 16.0.0 to 16.4.4: cache disclosure and poisoning across root params and `use cache`
+  (GHSA-mfr8-8qww-v76h, GHSA-vc7v-qv4w-wrv8, GHSA-rhh4-g77r-r9qj, GHSA-vvgp-ww4w-46vf), an SVG
+  rejection bypass in image optimization (GHSA-7qx7-33qx-rqx2), HttpOnly cookie exposure on Edge
+  runtime routes (GHSA-f3mh-rxg3-f5g2), and cross-client response injection when self-hosted
+  (GHSA-pc58-hwjq-p385). eslint-config-next moves with it.
+
 ## [1.2.0] - 2026-10-27
 
 ### Added
