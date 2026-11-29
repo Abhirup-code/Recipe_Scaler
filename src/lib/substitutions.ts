@@ -63,6 +63,23 @@ const CURATED: Record<string, Substitution[]> = {
   cumin: [{ use: "Half the amount of chili powder", note: "Different, but similarly warm and earthy." }],
 };
 
+/**
+ * The keys as word patterns, longest first so "brown sugar" is tried before "sugar", built once.
+ *
+ * This used to be rebuilt on every lookup: the keys sorted and a regex compiled for each of
+ * them, for every ingredient on the page, on every render. The keys are constants, so the work
+ * is the same every time.
+ *
+ * The key is escaped into the pattern. None of today's keys contain a regex metacharacter, so
+ * nothing is wrong now, but the next one with a bracket or a plus in it would quietly change
+ * what the pattern matches rather than fail in any visible way.
+ */
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const PATTERNS: ReadonlyArray<readonly [string, RegExp]> = Object.keys(CURATED)
+  .sort((a, b) => b.length - a.length)
+  .map((key) => [key, new RegExp(`\\b${escape(key)}\\b`)] as const);
+
 // Match whole words in plural and descriptive forms: "large eggs" -> egg,
 // "unsalted butter" -> butter, but not "eggplant" -> egg.
 function lookup(ingredient: string): Substitution[] {
@@ -70,12 +87,8 @@ function lookup(ingredient: string): Substitution[] {
   const exact = CURATED[name];
   if (exact) return exact;
   const singular = name.replace(/(?<=\w{3})(es|s)\b/g, "");
-  const keys = Object.keys(CURATED).sort((a, b) => b.length - a.length);
-  const hit = keys.find((k) => {
-    const word = new RegExp(`\\b${k}\\b`);
-    return word.test(name) || word.test(singular);
-  });
-  return hit ? (CURATED[hit] ?? []) : [];
+  const hit = PATTERNS.find(([, word]) => word.test(name) || word.test(singular));
+  return hit ? (CURATED[hit[0]] ?? []) : [];
 }
 
 export const curatedProvider: SubstitutionProvider = {

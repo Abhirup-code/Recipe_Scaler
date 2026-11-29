@@ -28,3 +28,25 @@ describe("substitutions", () => {
     expect(hasCuratedSubstitute("dragon fruit")).toBe(false);
   });
 });
+
+describe("the lookup patterns", () => {
+  it("still prefers the longer key", async () => {
+    const brown = await curatedProvider.suggest("brown sugar", { recipeName: "", cuisine: "" });
+    expect(brown[0]?.use).toContain("molasses");
+  });
+
+  it("still matches descriptive and plural forms", async () => {
+    for (const name of ["large eggs", "unsalted butter", "fresh basil leaves"]) {
+      expect(await curatedProvider.suggest(name, { recipeName: "", cuisine: "" })).not.toHaveLength(0);
+    }
+  });
+
+  it("still does not match a word that merely contains a key", async () => {
+    expect(await curatedProvider.suggest("eggplant", { recipeName: "", cuisine: "" })).toHaveLength(0);
+  });
+
+  it("treats a name with regex characters as plain text", async () => {
+    expect(await curatedProvider.suggest("e.g", { recipeName: "", cuisine: "" })).toHaveLength(0);
+    expect(hasCuratedSubstitute("butter(")).toBe(true);
+  });
+})
