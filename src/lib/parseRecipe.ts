@@ -1,4 +1,5 @@
 import type { Ingredient, Recipe, Step, Unit } from "./types";
+import { kindOf } from "./units";
 
 export const MAX_RECIPE_TEXT = 20_000;
 
@@ -109,7 +110,10 @@ export function parseIngredient(line: string): Ingredient {
   const ingredient: Ingredient = { qty: Math.round(amount.qty * 1000) / 1000, name: name || "ingredient" };
   if (unit) ingredient.unit = unit.unit;
   if (note) ingredient.note = note;
-  if (unit && unit.unit === "cup") {
+  // The figure is grams per cup, but it describes the ingredient, not the word the recipe used:
+  // 3 tbsp of flour weighs what 3 tbsp of flour weighs. Looking only for "cup" meant a recipe
+  // written in spoons showed "44 ml of flour" in metric, which is not an amount anyone can weigh.
+  if (unit && kindOf(unit.unit) === "volume") {
     const density = DENSITY.find(([re]) => re.test(name.toLowerCase()));
     if (density) ingredient.gramsPerCup = density[1];
   }

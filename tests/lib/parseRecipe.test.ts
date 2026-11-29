@@ -1,4 +1,5 @@
 import { recipes } from "@/data/recipes";
+import { convert } from "@/lib/units";
 import { amountText, parseIngredient, parseQuantity, parseRecipeText, recipeToText, stepMinutes, toRecipe } from "@/lib/parseRecipe";
 
 describe("parseQuantity", () => {
@@ -30,9 +31,9 @@ describe("parseIngredient", () => {
   it.each([
     ["2 cups all-purpose flour, sifted", { qty: 2, unit: "cup", name: "all-purpose flour", note: "sifted", gramsPerCup: 125 }],
     ["1 tbsp olive oil", { qty: 1, unit: "tbsp", name: "olive oil" }],
-    ["1 T butter", { qty: 1, unit: "tbsp", name: "butter" }],
+    ["1 T butter", { qty: 1, unit: "tbsp", name: "butter", gramsPerCup: 227 }],
     ["1 t salt", { qty: 1, unit: "tsp", name: "salt" }],
-    ["2 Tablespoons sugar", { qty: 2, unit: "tbsp", name: "sugar" }],
+    ["2 Tablespoons sugar", { qty: 2, unit: "tbsp", name: "sugar", gramsPerCup: 200 }],
     ["500 g chicken thighs (boneless)", { qty: 500, unit: "g", name: "chicken thighs", note: "boneless" }],
     ["1 lb. ground beef", { qty: 1, unit: "lb", name: "ground beef" }],
     ["3 cloves of garlic, minced", { qty: 3, unit: "clove", name: "garlic", note: "minced" }],
@@ -249,5 +250,32 @@ describe("single-letter units written in capitals", () => {
   it("still does not mistake a longer word for a single-letter unit", () => {
     expect(parseIngredient("2 lb beef").unit).toBe("lb");
     expect(parseIngredient("1 large onion").unit).toBeUndefined();
+  });
+})
+
+describe("density applies to any volume, not only cups", () => {
+  it.each([
+    ["1 cup flour", 125],
+    ["3 tbsp flour", 125],
+    ["2 tsp cocoa", 85],
+    ["100 ml sugar", 200],
+  ])("knows the weight of %s", (line, gramsPerCup) => {
+    expect(parseIngredient(line).gramsPerCup).toBe(gramsPerCup);
+  });
+
+  it("shows a spoonful of flour by weight in metric", () => {
+    // Used to come out as "44 ml of flour", which is not an amount anyone can measure.
+    const flour = parseIngredient("3 tbsp flour");
+    const shown = convert({ qty: flour.qty!, unit: flour.unit! }, "metric", flour.gramsPerCup);
+    expect(shown.unit).toBe("g");
+  });
+
+  it("leaves weights and counts alone", () => {
+    expect(parseIngredient("200 g flour").gramsPerCup).toBeUndefined();
+    expect(parseIngredient("2 cloves garlic").gramsPerCup).toBeUndefined();
+  });
+
+  it("still has no density for an ingredient that is not on the list", () => {
+    expect(parseIngredient("1 cup chopped celery").gramsPerCup).toBeUndefined();
   });
 })
