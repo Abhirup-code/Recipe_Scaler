@@ -1,7 +1,15 @@
 import type { Recipe } from "./types";
 
 // Sizes and freshness do not matter when asking "do I have it?": a small onion is an onion.
-const IGNORED_WORDS = new Set(["small", "medium", "large", "fresh", "hot", "unsalted"]);
+// Nor does what you will do to it once it is on the board. "Chopped tomatoes" and "tomatoes"
+// were two separate things to tick, so a pantry full of tomatoes still reported tomatoes
+// missing, and the list carried both. Words that change what you buy stay: dried basil is not
+// fresh basil and ground ginger is not fresh ginger, so those are left alone.
+const IGNORED_WORDS = new Set([
+  "small", "medium", "large", "fresh", "hot", "unsalted",
+  "chopped", "minced", "diced", "sliced", "grated", "shredded", "peeled",
+  "finely", "roughly", "thinly",
+]);
 
 /** Things almost every kitchen has. Never counted as missing and not listed to tick. */
 export const BASICS: ReadonlySet<string> = new Set(["salt", "pepper", "salt and pepper", "water"]);
@@ -34,6 +42,17 @@ function countedKeys(recipe: Recipe): string[] {
 export function pantryItems(recipes: Recipe[]): string[] {
   const keys = recipes.flatMap(countedKeys);
   return [...new Set(keys)].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * What is saved on the device, read back through today's naming rules.
+ *
+ * A pantry entry is stored as a key, so any change to pantryKey strands everything ticked under
+ * the old spelling: the entry stays in storage, matches nothing, and the tick silently stops
+ * counting. Normalising on the way in migrates an existing pantry instead of quietly emptying it.
+ */
+export function storedPantry(stored: readonly string[]): Set<string> {
+  return new Set(stored.map(pantryKey).filter((key) => key && !BASICS.has(key)));
 }
 
 export interface PantryMatch {
