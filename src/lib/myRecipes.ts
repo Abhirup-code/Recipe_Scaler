@@ -1,5 +1,6 @@
 import { recipes as builtIn } from "@/data/recipes";
 import { MAX_SERVINGS } from "./limits";
+import { MAX_INGREDIENTS, MAX_STEPS } from "./parseRecipe";
 import { removeEntry } from "./shoppingList";
 import { createStore } from "./store";
 import { shoppingListStore } from "./stores";
@@ -46,8 +47,13 @@ export function isMyRecipe(v: unknown): v is Recipe {
     r.servings >= 1 &&
     r.servings <= MAX_SERVINGS &&
     Array.isArray(r.ingredients) &&
+    // The importer caps what one recipe may hold, but nothing held stored data to the same
+    // shape. A backup file or a hand-edited storage entry could carry a recipe with fifty
+    // thousand steps, and every page that renders it would try to.
+    r.ingredients.length <= MAX_INGREDIENTS &&
     r.ingredients.every(isIngredient) &&
     Array.isArray(r.steps) &&
+    r.steps.length <= MAX_STEPS &&
     r.steps.every(isStep)
   );
 }
@@ -94,6 +100,15 @@ export function withMyRecipes(stored: unknown): Recipe[] {
 export const BACKUP_APP = "recipe-scaler";
 export const BACKUP_VERSION = 1;
 export const MAX_BACKUP_BYTES = 2_000_000;
+
+/**
+ * How many imported recipes this device will hold.
+ *
+ * The byte cap bounds the file, not the number of recipes in it: four thousand small ones fit
+ * in 400 KB and were all accepted. That is past what the browser will store and far past what
+ * any of these pages can render pleasantly, and the failure arrived later and somewhere else.
+ */
+export const MAX_RECIPES = 500;
 
 export interface Backup {
   app: typeof BACKUP_APP;
@@ -142,6 +157,12 @@ export function restoreBackup(text: string, existing: Recipe[]): RestoreResult {
       have.add(item.slug);
       added.push(item);
     }
+  }
+  if (existing.length + added.length > MAX_RECIPES) {
+    return {
+      ok: false,
+      error: `That backup would leave you with more than ${MAX_RECIPES} recipes, which is more than this device will hold. Nothing was changed.`,
+    };
   }
   return { ok: true, recipes: [...existing, ...added], added: added.length, alreadyHere, invalid };
 }

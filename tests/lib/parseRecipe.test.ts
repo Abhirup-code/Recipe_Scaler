@@ -1,4 +1,5 @@
 import { recipes } from "@/data/recipes";
+import { convert } from "@/lib/units";
 import { amountText, parseIngredient, parseQuantity, parseRecipeText, recipeToText, stepMinutes, toRecipe } from "@/lib/parseRecipe";
 
 describe("parseQuantity", () => {
@@ -30,9 +31,9 @@ describe("parseIngredient", () => {
   it.each([
     ["2 cups all-purpose flour, sifted", { qty: 2, unit: "cup", name: "all-purpose flour", note: "sifted", gramsPerCup: 125 }],
     ["1 tbsp olive oil", { qty: 1, unit: "tbsp", name: "olive oil" }],
-    ["1 T butter", { qty: 1, unit: "tbsp", name: "butter" }],
+    ["1 T butter", { qty: 1, unit: "tbsp", name: "butter", gramsPerCup: 227 }],
     ["1 t salt", { qty: 1, unit: "tsp", name: "salt" }],
-    ["2 Tablespoons sugar", { qty: 2, unit: "tbsp", name: "sugar" }],
+    ["2 Tablespoons sugar", { qty: 2, unit: "tbsp", name: "sugar", gramsPerCup: 200 }],
     ["500 g chicken thighs (boneless)", { qty: 500, unit: "g", name: "chicken thighs", note: "boneless" }],
     ["1 lb. ground beef", { qty: 1, unit: "lb", name: "ground beef" }],
     ["3 cloves of garlic, minced", { qty: 3, unit: "clove", name: "garlic", note: "minced" }],
@@ -192,3 +193,130 @@ describe("recipeToText", () => {
     });
   });
 });
+
+describe("step timers written the way recipes write them", () => {
+  it("reads a mixed number", () => {
+    // Used to match at the "2" and time the rise at two hours.
+    expect(stepMinutes("Let the dough rise for 1 1/2 hours")).toBe(90);
+  });
+
+  it("reads a vulgar fraction", () => {
+    // Used to match nothing, so the step got no timer at all.
+    expect(stepMinutes("Let the dough rise for 1½ hours")).toBe(90);
+    expect(stepMinutes("Chill for ¾ hour")).toBe(45);
+  });
+
+  it("reads a decimal", () => {
+    expect(stepMinutes("Simmer 1.5 hours")).toBe(90);
+  });
+
+  it("still times the shorter end of a range", () => {
+    expect(stepMinutes("Simmer for 10-12 minutes")).toBe(10);
+    expect(stepMinutes("Chill 2 to 3 hours")).toBe(120);
+  });
+
+  it("still adds hours and minutes in one step", () => {
+    expect(stepMinutes("Bake 1 hour 30 minutes")).toBe(90);
+    expect(stepMinutes("Rest 10 minutes, then bake 1 hour")).toBe(70);
+  });
+
+  it("still ignores a step with no duration in it", () => {
+    expect(stepMinutes("Preheat the oven to 425 degrees")).toBeUndefined();
+    expect(stepMinutes("Marinate 2 days")).toBeUndefined();
+  });
+})
+
+describe("single-letter units written in capitals", () => {
+  it.each([
+    ["1 C flour", "cup"],
+    ["2 L water", "l"],
+    ["500 G sugar", "g"],
+    ["250 ML milk", "ml"],
+  ])("reads %s", (line, unit) => {
+    expect(parseIngredient(line).unit).toBe(unit);
+  });
+
+  it("does not leave the letter stuck to the name", () => {
+    expect(parseIngredient("1 C flour").name).toBe("flour");
+    expect(parseIngredient("500 G sugar").name).toBe("sugar");
+  });
+
+  it("still tells a tablespoon from a teaspoon by case", () => {
+    // The one pair where case carries the meaning. Matching these loosely would triple an amount.
+    expect(parseIngredient("1 T salt").unit).toBe("tbsp");
+    expect(parseIngredient("1 t salt").unit).toBe("tsp");
+  });
+
+  it("still does not mistake a longer word for a single-letter unit", () => {
+    expect(parseIngredient("2 lb beef").unit).toBe("lb");
+    expect(parseIngredient("1 large onion").unit).toBeUndefined();
+  });
+})
+
+describe("density applies to any volume, not only cups", () => {
+  it.each([
+    ["1 cup flour", 125],
+    ["3 tbsp flour", 125],
+    ["2 tsp cocoa", 85],
+    ["100 ml sugar", 200],
+  ])("knows the weight of %s", (line, gramsPerCup) => {
+    expect(parseIngredient(line).gramsPerCup).toBe(gramsPerCup);
+  });
+
+  it("shows a spoonful of flour by weight in metric", () => {
+    // Used to come out as "44 ml of flour", which is not an amount anyone can measure.
+    const flour = parseIngredient("3 tbsp flour");
+    const shown = convert({ qty: flour.qty!, unit: flour.unit! }, "metric", flour.gramsPerCup);
+    expect(shown.unit).toBe("g");
+  });
+
+  it("leaves weights and counts alone", () => {
+    expect(parseIngredient("200 g flour").gramsPerCup).toBeUndefined();
+    expect(parseIngredient("2 cloves garlic").gramsPerCup).toBeUndefined();
+  });
+
+  it("still has no density for an ingredient that is not on the list", () => {
+    expect(parseIngredient("1 cup chopped celery").gramsPerCup).toBeUndefined();
+  });
+})
+
+describe("the end of a range is removed whatever fraction it uses", () => {
+  it.each([
+    ["1 to 1⅕ cups flour", "flour"],
+    ["2-3 cloves garlic", "garlic"],
+    ["1 to 1½ cups milk", "milk"],
+    ["⅓ to ⅚ cup water", "water"],
+  ])("reads %s", (line, name) => {
+    expect(parseIngredient(line).name).toBe(name);
+  });
+
+  it("keeps the first number of the range", () => {
+    expect(parseIngredient("2-3 cloves garlic").qty).toBe(2);
+    expect(parseIngredient("1 to 1⅕ cups flour").unit).toBe("cup");
+  });
+})
+
+describe("a very small amount survives being written out and read back", () => {
+  it("never writes a positive amount as zero", () => {
+    expect(amountText(0.001)).not.toBe("0");
+    expect(amountText(0.0015)).not.toBe("0");
+  });
+
+  it("keeps the amount through a round trip", () => {
+    // "0 g saffron" reads back with no amount at all, and the "0" becomes part of the name.
+    const recipe = {
+      name: "Tiny", servings: 4,
+      ingredients: [{ qty: 0.001, unit: "g" as const, name: "saffron" }],
+      steps: [{ text: "Stir" }],
+    };
+    const again = parseRecipeText(recipeToText(recipe));
+    expect(again.ingredients[0]?.name).toBe("saffron");
+    expect(again.ingredients[0]?.qty).toBeGreaterThan(0);
+  });
+
+  it("still writes whole numbers plainly", () => {
+    expect(amountText(3)).toBe("3");
+    expect(amountText(2.5)).toBe("2 1/2");
+    expect(amountText(1.0001)).toBe("1");
+  });
+})

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 import { track } from "@/lib/analytics";
 import { myRecipesStore, recipeHref, validMyRecipes } from "@/lib/myRecipes";
-import { pantryItems, rankRecipes } from "@/lib/pantry";
+import { pantryItems, pantryKey, rankRecipes, storedPantry } from "@/lib/pantry";
 import { upsertEntry } from "@/lib/shoppingList";
 import { pantryStore, shoppingListStore } from "@/lib/stores";
 import type { Recipe } from "@/lib/types";
@@ -23,12 +23,14 @@ export function PantryView({ recipes: builtIn }: { recipes: Recipe[] }) {
 
   const all = pantryItems(recipes);
   const shown = all.filter((item) => item.includes(deferred));
-  const have = new Set(pantry);
+  const have = storedPantry(pantry);
   const ranked = rankRecipes(recipes, have);
   const ready = ranked.filter((m) => m.missing.length === 0).length;
 
   const toggle = (item: string) =>
-    pantryStore.set(have.has(item) ? pantry.filter((p) => p !== item) : [...pantry, item]);
+    // Compared through pantryKey so an entry saved under an older spelling can still be
+    // unticked by the item it now matches.
+    pantryStore.set(have.has(item) ? pantry.filter((p) => pantryKey(p) !== item) : [...pantry, item]);
 
   return (
     <>

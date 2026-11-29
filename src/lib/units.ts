@@ -24,15 +24,23 @@ export function toBase(qty: number, unit: Unit): number {
 }
 
 /** Pick the unit a cook would use for this amount in the chosen system. */
+/**
+ * formatDecimal rounds metric amounts above 100 to the nearest 5, so anything from 997.5 up is
+ * written "1000". Picking the unit from the unrounded number therefore put "1000 g" and
+ * "1000 ml" on the page, which is the one reading the kilogram and litre scales exist to avoid.
+ * A test in the format suite holds this number to what formatDecimal actually does.
+ */
+export const ROUNDS_UP_TO_NEXT_SCALE = 997.5;
+
 export function bestVolumeUnit(ml: number, system: UnitSystem): VolumeUnit {
-  if (system === "metric") return ml >= 1000 ? "l" : "ml";
+  if (system === "metric") return ml >= ROUNDS_UP_TO_NEXT_SCALE ? "l" : "ml";
   if (ml < ML_PER.tbsp - 0.01) return "tsp";
   if (ml < ML_PER.cup / 4 - 0.01) return "tbsp";
   return "cup";
 }
 
 export function bestWeightUnit(g: number, system: UnitSystem): WeightUnit {
-  if (system === "metric") return g >= 1000 ? "kg" : "g";
+  if (system === "metric") return g >= ROUNDS_UP_TO_NEXT_SCALE ? "kg" : "g";
   return g >= G_PER.lb - 0.01 ? "lb" : "oz";
 }
 

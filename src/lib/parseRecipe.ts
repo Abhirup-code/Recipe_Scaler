@@ -1,6 +1,10 @@
 import type { Ingredient, Recipe, Step, Unit } from "./types";
+import { kindOf } from "./units";
 
 export const MAX_RECIPE_TEXT = 20_000;
+/** What one imported recipe may hold. The stored-recipe validator holds saved data to the same shape. */
+export const MAX_INGREDIENTS = 100;
+export const MAX_STEPS = 60;
 
 const VULGAR: Record<string, number> = {
   "½": 1 / 2, "⅓": 1 / 3, "⅔": 2 / 3, "¼": 1 / 4, "¾": 3 / 4, "⅕": 1 / 5,
@@ -44,6 +48,11 @@ const QTY_RE = new RegExp(
   `^(?:(\\d+)\\s+(\\d+)\\s*/\\s*(\\d+)|(\\d+)\\s*([${VULGAR_CHARS}])|(\\d+)\\s*/\\s*(\\d+)|([${VULGAR_CHARS}])|(\\d+(?:[.,]\\d+)?))`,
 );
 
+// The tail of a range, built from the same fraction set the amounts are read with. Writing the
+// characters out by hand left six of the fifteen out (⅕⅖⅗⅘⅙⅚), so "1 to 1⅕ cups flour" had the
+// range only half removed and the leftover fraction became part of the ingredient's name.
+const RANGE_TAIL = new RegExp(`^\\s*(?:-|–|to)\\s*[\\d.,/${VULGAR_CHARS} ]+`);
+
 /** Read a leading amount: "1 1/2", "1½", "3/4", "¾", "2.5", "2,5". Ranges ("2-3") use the first number. */
 export function parseQuantity(text: string): { qty: number; rest: string } | null {
   const m = QTY_RE.exec(text);
@@ -56,15 +65,21 @@ export function parseQuantity(text: string): { qty: number; rest: string } | nul
   else qty = Number(m[9]!.replace(",", "."));
   if (!Number.isFinite(qty) || qty <= 0) return null;
   let rest = text.slice(m[0].length);
-  rest = rest.replace(/^\s*(?:-|–|to)\s*[\d.,/½⅓⅔¼¾⅛⅜⅝⅞ ]+/, ""); // drop the end of a range
+  rest = rest.replace(RANGE_TAIL, ""); // drop the end of a range
   return { qty, rest: rest.trim() };
 }
+
+// Case matters for exactly one pair of abbreviations: in recipe shorthand T is a tablespoon and
+// t is a teaspoon, so matching those loosely would silently triple an amount. C, L and G have no
+// such partner, and treating them as case-sensitive meant "1 C flour", "2 L water" and
+// "500 G sugar" were read as unitless amounts with the letter left stuck to the ingredient name.
+const CASE_SENSITIVE: ReadonlySet<string> = new Set(["t", "T"]);
 
 function parseUnit(text: string): { unit: Unit; rest: string } | null {
   for (const [unit, words] of UNIT_WORDS) {
     for (const word of words) {
-      // Single letters (t, T, c, g, l) only count as units when written exactly, followed by a space or dot.
-      const flags = word.length === 1 ? "" : "i";
+      // A single letter only counts as a unit when followed by a space or a dot.
+      const flags = CASE_SENSITIVE.has(word) ? "" : "i";
       const re = new RegExp(`^${word}\\.?(?=\\s|$)`, flags);
       const m = re.exec(text);
       if (m) return { unit, rest: text.slice(m[0].length).trim().replace(/^of\s+/i, "") };
@@ -103,18 +118,31 @@ export function parseIngredient(line: string): Ingredient {
   const ingredient: Ingredient = { qty: Math.round(amount.qty * 1000) / 1000, name: name || "ingredient" };
   if (unit) ingredient.unit = unit.unit;
   if (note) ingredient.note = note;
-  if (unit && unit.unit === "cup") {
+  // The figure is grams per cup, but it describes the ingredient, not the word the recipe used:
+  // 3 tbsp of flour weighs what 3 tbsp of flour weighs. Looking only for "cup" meant a recipe
+  // written in spoons showed "44 ml of flour" in metric, which is not an amount anyone can weigh.
+  if (unit && kindOf(unit.unit) === "volume") {
     const density = DENSITY.find(([re]) => re.test(name.toLowerCase()));
     if (density) ingredient.gramsPerCup = density[1];
   }
   return ingredient;
 }
 
-/** A timer for a step that says how long: "simmer for 10-12 minutes", "bake 1 hour". */
+// The same shapes of number the ingredient parser already reads. The old duration patterns
+// understood only plain digits, so "1 1/2 hours" matched at the "2" and timed 2 hours, and
+// "1½ hours" matched nothing at all. Both are ordinary ways to write a rising time.
+const AMOUNT = `(?:\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*[${VULGAR_CHARS}]|\\d+\\s*/\\s*\\d+|[${VULGAR_CHARS}]|\\d+(?:[.,]\\d+)?)`;
+const RANGE = `(?:\\s*(?:-|–|to)\\s*${AMOUNT})?`; // "10-12 minutes" times the shorter one
+const HOURS = new RegExp(`(${AMOUNT})${RANGE}\\s*(?:hours?|hrs?)\\b`, "i");
+const MINUTES = new RegExp(`(${AMOUNT})${RANGE}\\s*(?:minutes?|mins?)\\b`, "i");
+
+/** A timer for a step that says how long: "simmer for 10-12 minutes", "rise for 1½ hours". */
 export function stepMinutes(text: string): number | undefined {
-  const hours = /(\d+(?:\.\d+)?)\s*(?:-|–|to)?\s*(?:\d+(?:\.\d+)?)?\s*(?:hours?|hrs?)\b/i.exec(text);
-  const minutes = /(\d+)\s*(?:-|–|to)?\s*(?:\d+)?\s*(?:minutes?|mins?)\b/i.exec(text);
-  const total = (hours ? Number(hours[1]) * 60 : 0) + (minutes ? Number(minutes[1]) : 0);
+  const hours = HOURS.exec(text);
+  const minutes = MINUTES.exec(text);
+  const inHours = hours ? (parseQuantity(hours[1]!)?.qty ?? 0) : 0;
+  const inMinutes = minutes ? (parseQuantity(minutes[1]!)?.qty ?? 0) : 0;
+  const total = Math.round(inHours * 60 + inMinutes);
   return total > 0 && total <= 24 * 60 ? total : undefined;
 }
 
@@ -205,7 +233,7 @@ export function parseRecipeText(input: string): ParsedRecipe {
       } the same when you scale.`,
     );
   }
-  return { name: name.slice(0, 120), servings, ingredients: ingredients.slice(0, 100), steps: steps.slice(0, 60), warnings };
+  return { name: name.slice(0, 120), servings, ingredients: ingredients.slice(0, MAX_INGREDIENTS), steps: steps.slice(0, MAX_STEPS), warnings };
 }
 
 /** Make a stored recipe from a parse. Imported recipes have no photo and live only on this device. */
@@ -238,7 +266,10 @@ const TEXT_FRACTIONS: ReadonlyArray<readonly [number, string]> = [
 export function amountText(qty: number): string {
   const whole = Math.floor(qty + 1e-9);
   const rest = qty - whole;
-  if (rest < 0.002) return String(whole);
+  // An amount under 0.002 with no whole part used to come out as "0". Written back into the
+  // text form and read again, parseQuantity rejects a zero, so the whole line lost its amount
+  // and the "0" became the first word of the ingredient's name.
+  if (rest < 0.002 && whole > 0) return String(whole);
   const match = TEXT_FRACTIONS.find(([v]) => Math.abs(rest - v) < 0.002);
   if (match) return whole ? `${whole} ${match[1]}` : match[1];
   return String(Math.round(qty * 1000) / 1000);

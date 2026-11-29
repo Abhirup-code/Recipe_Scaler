@@ -1,3 +1,4 @@
+import { MAX_SERVINGS, MIN_SERVINGS } from "@/lib/limits";
 import { readSharedView, shareUrl } from "@/lib/share";
 
 describe("share links", () => {
@@ -28,3 +29,14 @@ describe("share links", () => {
     expect(readSharedView("?units=imperial").units).toBeUndefined();
   });
 });
+
+describe("a link cannot open below the servings the controls allow", () => {
+  it.each(["0.5", "0.9", "0"])("ignores servings=%s", (value) => {
+    expect(readSharedView(`?servings=${value}`).servings).toBeUndefined();
+  });
+
+  it("still accepts the ends of the real range", () => {
+    expect(readSharedView(`?servings=${MIN_SERVINGS}`).servings).toBe(MIN_SERVINGS);
+    expect(readSharedView(`?servings=${MAX_SERVINGS}`).servings).toBe(MAX_SERVINGS);
+  });
+})

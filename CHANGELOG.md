@@ -4,6 +4,55 @@ All notable changes to Recipe Scaler are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- Step timers read amounts the way the ingredient lines always have. "Rise for 1 1/2 hours"
+  matched at the 2 and timed two hours, and "1½ hours" matched nothing and got no timer at all.
+- A unit written as a capital letter is read as a unit. "1 C flour", "2 L water" and
+  "500 G sugar" were amounts with no unit, and the letter stayed glued to the ingredient name.
+  T and t still mean tablespoon and teaspoon by case, the one pair where case carries meaning.
+- Metric amounts no longer round past their own scale. 998 g chose grams and then printed
+  "1000 g"; it now reads "1 kg".
+- Flour, sugar and butter are weighed whatever the recipe measured them in. Density only
+  attached to amounts written in cups, so a recipe written in spoons showed "44 ml of flour".
+- The shopping list gives the same answer whichever recipe was added first. A merged ingredient
+  took its density from the first recipe only, so the same two recipes produced grams or
+  millilitres depending on the order.
+- Durations are rounded before being split into hours, so 59.6 minutes is "1 hr" and not
+  "60 min". Nothing feeds them a fraction today; the fault was latent.
+- The pattern that strips the second half of a range is built from the fractions the parser
+  knows. Six of the fifteen were missing, so "1 to 1⅕ cups flour" kept "⅕" in the name.
+- The pantry only offers items that matching actually asks for. It listed ingredients with no
+  amount, which matching never counts as missing, so ticking them changed nothing.
+- "Chopped tomatoes" and "tomatoes" are one pantry item. Pantries already saved are read back
+  through the current naming rules, so nothing ticked is stranded by the change.
+- "Repeat the last step" repeats the step. Both rules matched and "back" was tried first, so
+  the commonest way of asking for a line again moved the recipe backwards.
+- A positive amount is never written as zero. Under 0.002 it came out as "0", and reading that
+  back dropped the amount and left the "0" in the ingredient's name, so editing a saved recipe
+  could corrupt it.
+- A restore that the browser refuses to save says so. writeJson swallowed the failure, so a
+  restore reported success for recipes that were gone on the next reload.
+- A backup cannot restore more recipes than the device will hold. The 2 MB cap bounded the file,
+  not the count: four thousand small recipes fit in 400 KB and were all accepted.
+- A shared link honours the minimum servings the controls enforce, instead of opening a recipe
+  at half a serving the stepper cannot get back from.
+- A stored recipe is held to the shape the importer produces, so a backup or a hand-edited
+  storage entry cannot carry a recipe with fifty thousand steps.
+
+### Changed
+- The substitute patterns are compiled once instead of on every lookup, and the keys are escaped
+  into them.
+
+### Security
+- next raised from 16.4.3 to 16.4.6, ahead of the usual dependency cooldown, for seven advisories
+  against 16.0.0 to 16.4.4: cache disclosure and poisoning across root params and `use cache`
+  (GHSA-mfr8-8qww-v76h, GHSA-vc7v-qv4w-wrv8, GHSA-rhh4-g77r-r9qj, GHSA-vvgp-ww4w-46vf), an SVG
+  rejection bypass in image optimization (GHSA-7qx7-33qx-rqx2), HttpOnly cookie exposure on Edge
+  runtime routes (GHSA-f3mh-rxg3-f5g2), and cross-client response injection when self-hosted
+  (GHSA-pc58-hwjq-p385). eslint-config-next moves with it.
+
 ## [1.2.0] - 2026-10-27
 
 ### Added

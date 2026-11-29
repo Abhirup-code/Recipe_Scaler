@@ -39,7 +39,17 @@ export function BackupControls({ recipes }: { recipes: Recipe[] }) {
       setMessage({ text: result.error, error: true });
       return;
     }
-    myRecipesStore.set(result.recipes);
+    // A restore is the one place that can fill the browser's storage on its own, and until the
+    // store reported it, a refused write still produced "Restored 40 recipes." The recipes were
+    // on screen, so the message looked true right up until the page was reloaded and they were
+    // not there.
+    if (!myRecipesStore.set(result.recipes)) {
+      setMessage({
+        text: "Your browser would not save those recipes, so they will be gone when you reload. Remove some recipes and try again.",
+        error: true,
+      });
+      return;
+    }
     const parts = [`Restored ${plural(result.added, "recipe")}.`];
     if (result.alreadyHere) parts.push(`${plural(result.alreadyHere, "recipe")} already here.`);
     if (result.invalid) parts.push(`Skipped ${result.invalid} damaged ${result.invalid === 1 ? "entry" : "entries"}.`);
