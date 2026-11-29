@@ -5,8 +5,11 @@ const RULES: ReadonlyArray<readonly [VoiceCommand, RegExp]> = [
   ["pause_timer", /\b(pause|stop|hold)( the)? timer\b/],
   ["start_timer", /\b(start|begin|set|run)( the| a)? timer\b|^timer$/],
   ["exit", /\b(exit|close|quit|stop cooking|end cook mode)\b/],
-  ["back", /\b(go back|back|previous|last step)\b/],
+  // "repeat" comes before "back" because "repeat the last step" contains both, and the word
+  // the cook actually said is the one that should win. Ordered the other way, the commonest
+  // way of asking for a line again moved the recipe backwards instead.
   ["repeat", /\b(repeat|again|say that again|what was that|read it|read step)\b/],
+  ["back", /\b(go back|back|previous|last step)\b/],
   ["next", /\b(next|continue|go on|forward|move on)\b/],
 ];
 

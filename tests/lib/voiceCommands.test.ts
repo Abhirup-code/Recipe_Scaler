@@ -36,3 +36,23 @@ describe("parseCommand", () => {
     expect(parseCommand("stop timer")).toBe("pause_timer");
   });
 });
+
+describe("a phrase that reads as two commands", () => {
+  it("repeats the last step rather than going back", () => {
+    // Both patterns match this. It used to move the recipe back a step.
+    expect(parseCommand("repeat the last step")).toBe("repeat");
+    expect(parseCommand("read the last step again")).toBe("repeat");
+  });
+
+  it("still goes back when that is what was said", () => {
+    expect(parseCommand("go back")).toBe("back");
+    expect(parseCommand("go back to the last step")).toBe("back");
+    expect(parseCommand("previous")).toBe("back");
+    expect(parseCommand("last step")).toBe("back");
+  });
+
+  it("still prefers the timer phrases over the bare words", () => {
+    expect(parseCommand("stop the timer")).toBe("pause_timer");
+    expect(parseCommand("stop cooking")).toBe("exit");
+  });
+})
