@@ -320,3 +320,40 @@ describe("a very small amount survives being written out and read back", () => {
     expect(amountText(1.0001)).toBe("1");
   });
 })
+
+describe("a title that starts with a number", () => {
+  const body = "Serves 4\n\n2 cups flour\n1 tsp salt\n\nMix everything.\nBake for 20 minutes.";
+
+  it.each(["3-Ingredient Pancakes", "5-Minute Guacamole", "15-Minute Tomato Pasta", "20-Minute Dal"])(
+    "%s stays the title",
+    (title) => {
+      const parsed = parseRecipeText(`${title}\n${body}`);
+      expect(parsed.name).toBe(title);
+      expect(parsed.ingredients.map((i) => i.name)).toEqual(["flour", "salt"]);
+      expect(parsed.steps).toHaveLength(2);
+    },
+  );
+
+  it("used to turn the title into an ingredient and the first step into the name", () => {
+    // The whole recipe came out wrong and nothing warned about it: the title was read as 5 of
+    // something called "-Minute Guacamole", the title slot stayed empty, and the first
+    // instruction filled it.
+    const parsed = parseRecipeText(`5-Minute Guacamole\n${body}`);
+    expect(parsed.name).not.toBe("Mix everything.");
+    expect(parsed.ingredients.map((i) => i.name)).not.toContain("-Minute Guacamole");
+  });
+
+  it("a hyphen before a digit is still a range, not a phrase", () => {
+    const parsed = parseRecipeText("Pasta\n2-3 cups flour\nMix.\n");
+    expect(parsed.ingredients).toEqual([{ qty: 2, name: "flour", unit: "cup", gramsPerCup: 125 }]);
+  });
+
+  it("an en dash reads the same way", () => {
+    expect(parseRecipeText(`30–Minute Curry\n${body}`).name).toBe("30–Minute Curry");
+  });
+
+  it("a plain numbered amount on the first line is still an ingredient", () => {
+    const parsed = parseRecipeText("2 cups flour\n1 tsp salt\n\nMix.\n");
+    expect(parsed.ingredients.map((i) => i.name)).toEqual(["flour", "salt"]);
+  });
+});

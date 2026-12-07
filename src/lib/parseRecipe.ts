@@ -160,6 +160,18 @@ export interface ParsedRecipe {
   warnings: string[];
 }
 
+// A number joined to a word by a hyphen is part of a phrase, not an amount: "5-Minute
+// Guacamole", "3-Ingredient Pancakes". Without this, such a title was read as 5 of something
+// called "-Minute Guacamole", and because the title slot was then still empty the first
+// instruction became the recipe's name. The import finished with no warning at all.
+//
+// A hyphen before a digit is left alone, because "2-3 cups" is a range and already handled.
+const PHRASE_NUMBER = /^\s*\d+(?:[.,]\d+)?\s*[-–]\s*\p{L}/u;
+
+function looksMeasured(text: string): boolean {
+  return !PHRASE_NUMBER.test(text) && parseQuantity(text) !== null;
+}
+
 /**
  * Turn pasted recipe text into ingredients and steps. Works best with "Ingredients" and
  * "Instructions" headings; without them, lines that start with an amount are ingredients
@@ -204,9 +216,9 @@ export function parseRecipeText(input: string): ParsedRecipe {
       continue;
     }
     // No headings: the first line is the title, amounts are ingredients, everything else is a step.
-    if (!name && !parseQuantity(text)) {
+    if (!name && !looksMeasured(text)) {
       name = text;
-    } else if (parseQuantity(text) && steps.length === 0) {
+    } else if (looksMeasured(text) && steps.length === 0) {
       ingredients.push(parseIngredient(text));
     } else {
       steps.push({ text, minutes: stepMinutes(text) });
