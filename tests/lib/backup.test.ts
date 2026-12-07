@@ -1,5 +1,6 @@
 import { MAX_INGREDIENTS, MAX_STEPS } from "@/lib/parseRecipe";
-import { MAX_RECIPES, backupJson, isMyRecipe, restoreBackup } from "@/lib/myRecipes";
+import { MAX_RECIPES, asMyRecipe, backupJson, isMyRecipe, restoreBackup } from "@/lib/myRecipes";
+import { matches } from "@/components/RecipeSearch";
 import type { Recipe } from "@/lib/types";
 
 const recipe = (id: string, name = id): Recipe => ({
@@ -110,3 +111,62 @@ describe("a stored recipe is held to the shape the importer produces", () => {
     expect(isMyRecipe(oversized(MAX_INGREDIENTS, MAX_STEPS))).toBe(true);
   });
 })
+
+describe("a stored recipe missing its display-only fields", () => {
+  // isMyRecipe checked five fields; components read fourteen. A recipe holding only the five
+  // passed validation and then took out the home page search: RecipeSearch spreads recipe.tags.
+  const bare = { slug: "my-abc", name: "Bare", servings: 4, ingredients: [], steps: [] };
+
+  it("is filled in rather than thrown away", () => {
+    const recipe = asMyRecipe(bare);
+    expect(recipe).not.toBeNull();
+    expect(recipe!.name).toBe("Bare");
+    expect(recipe!.servings).toBe(4);
+  });
+
+  it("comes back with every field a component reads", () => {
+    const recipe = asMyRecipe(bare)!;
+    expect(recipe.tags).toEqual(["mine"]);
+    expect(recipe.image).toBe("");
+    expect(recipe.imageAlt).toBe("");
+    expect(recipe.cuisine).toBe("Your recipe");
+    expect(recipe.category).toBe("Imported");
+    expect(recipe.description).toBe("Imported by you.");
+    expect(recipe.datePublished).toBe("");
+    expect(recipe.prepMinutes).toBe(0);
+    expect(recipe.cookMinutes).toBe(0);
+  });
+
+  it("no longer crashes the search", () => {
+    expect(() => matches(asMyRecipe(bare)!, "bare")).not.toThrow();
+    expect(matches(asMyRecipe(bare)!, "bare")).toBe(true);
+  });
+
+  it("survives a restore and is usable afterwards", () => {
+    const file = JSON.stringify({ app: "recipe-scaler", version: 1, exportedAt: "2026-01-01", recipes: [bare] });
+    const result = restoreBackup(file, []);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.added).toBe(1);
+    expect(() => matches(result.recipes[0]!, "bare")).not.toThrow();
+  });
+
+  it("keeps real values instead of overwriting them", () => {
+    const full = { ...bare, tags: ["quick", "vegan"], cuisine: "Thai", cookMinutes: 25 };
+    const recipe = asMyRecipe(full)!;
+    expect(recipe.tags).toEqual(["quick", "vegan"]);
+    expect(recipe.cuisine).toBe("Thai");
+    expect(recipe.cookMinutes).toBe(25);
+  });
+
+  it("still refuses a recipe whose own content is wrong", () => {
+    expect(asMyRecipe({ ...bare, servings: 0 })).toBeNull();
+    expect(asMyRecipe({ ...bare, slug: "not-mine" })).toBeNull();
+    expect(asMyRecipe({ ...bare, name: 123 })).toBeNull();
+  });
+
+  it("refuses tags that are not strings rather than passing them on", () => {
+    expect(asMyRecipe({ ...bare, tags: [1, 2, 3] })!.tags).toEqual(["mine"]);
+    expect(asMyRecipe({ ...bare, tags: "quick" })!.tags).toEqual(["mine"]);
+  });
+});
