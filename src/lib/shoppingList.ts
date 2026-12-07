@@ -75,22 +75,22 @@ function present(b: Bucket, system: UnitSystem): { amount: string; unit: string 
   if (b.kind === "none") return { amount: "", unit: "" };
   if (b.kind === "count") {
     const unit = b.countUnit ?? "piece";
-    return { amount: formatAmount(b.base, unit, system), unit: unitLabel(unit, b.base) };
+    return { amount: formatAmount(b.base, unit, system), unit: unitLabel(unit, b.base, system) };
   }
   if (b.kind === "volume" && system === "metric" && b.gramsPerCup) {
     const g = (b.base / ML_PER.cup) * b.gramsPerCup;
     const unit = bestWeightUnit(g, system);
     const qty = g / G_PER[unit];
-    return { amount: formatAmount(qty, unit, system), unit: unitLabel(unit, qty) };
+    return { amount: formatAmount(qty, unit, system), unit: unitLabel(unit, qty, system) };
   }
   if (b.kind === "volume") {
     const unit = bestVolumeUnit(b.base, system);
     const qty = b.base / ML_PER[unit];
-    return { amount: formatAmount(qty, unit, system), unit: unitLabel(unit, qty) };
+    return { amount: formatAmount(qty, unit, system), unit: unitLabel(unit, qty, system) };
   }
   const unit = bestWeightUnit(b.base, system);
   const qty = b.base / G_PER[unit];
-  return { amount: formatAmount(qty, unit, system), unit: unitLabel(unit, qty) };
+  return { amount: formatAmount(qty, unit, system), unit: unitLabel(unit, qty, system) };
 }
 
 /** Add a recipe to the list, or update its servings if it is already there. */
