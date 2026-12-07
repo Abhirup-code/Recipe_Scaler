@@ -104,8 +104,28 @@ export function newRecipeId(): string {
   }
 }
 
-export function addMyRecipe(recipe: Recipe): void {
-  myRecipesStore.set([recipe, ...validMyRecipes(myRecipesStore.getSnapshot())]);
+/**
+ * How many imported recipes this device will hold.
+ *
+ * The byte cap bounds the file, not the number of recipes in it: four thousand small ones fit
+ * in 400 KB and were all accepted. That is past what the browser will store and far past what
+ * any of these pages can render pleasantly, and the failure arrived later and somewhere else.
+ */
+export const MAX_RECIPES = 500;
+
+/**
+ * Save a newly imported recipe. Returns false, and saves nothing, once the device is full.
+ *
+ * MAX_RECIPES was enforced on restore and nowhere else, so importing one at a time walked
+ * straight past it. The comment on that constant explains why it is there: past it, the browser
+ * refuses to store any more and the pages that render the list stop being pleasant to use.
+ * Neither failure says what went wrong, and both arrive somewhere other than the import screen.
+ */
+export function addMyRecipe(recipe: Recipe): boolean {
+  const existing = validMyRecipes(myRecipesStore.getSnapshot());
+  if (existing.length >= MAX_RECIPES) return false;
+  myRecipesStore.set([recipe, ...existing]);
+  return true;
 }
 
 /** Save changes to a recipe you imported, keeping its place in the list (issue #7). */
@@ -135,14 +155,6 @@ export const BACKUP_APP = "recipe-scaler";
 export const BACKUP_VERSION = 1;
 export const MAX_BACKUP_BYTES = 2_000_000;
 
-/**
- * How many imported recipes this device will hold.
- *
- * The byte cap bounds the file, not the number of recipes in it: four thousand small ones fit
- * in 400 KB and were all accepted. That is past what the browser will store and far past what
- * any of these pages can render pleasantly, and the failure arrived later and somewhere else.
- */
-export const MAX_RECIPES = 500;
 
 export interface Backup {
   app: typeof BACKUP_APP;

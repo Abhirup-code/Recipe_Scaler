@@ -6,7 +6,7 @@ import { track } from "@/lib/analytics";
 import { displayIngredient, ingredientLine } from "@/lib/ingredients";
 import { MAX_SERVINGS } from "@/lib/limits";
 import Link from "next/link";
-import { addMyRecipe, newRecipeId, recipeHref, updateMyRecipe } from "@/lib/myRecipes";
+import { MAX_RECIPES, addMyRecipe, newRecipeId, recipeHref, updateMyRecipe } from "@/lib/myRecipes";
 import { MAX_RECIPE_TEXT, parseRecipeText, recipeToText, toRecipe } from "@/lib/parseRecipe";
 import { unitSystemStore } from "@/lib/stores";
 import type { Recipe } from "@/lib/types";
@@ -41,6 +41,7 @@ export function ImportRecipe({ editing }: { editing?: Recipe }) {
   const router = useRouter();
   const system = useStore(unitSystemStore);
   const [text, setText] = useState(() => (editing ? recipeToText(editing) : ""));
+  const [full, setFull] = useState(false);
   const [name, setName] = useState<string | null>(null);
   const [servings, setServings] = useState<string | null>(null);
   const deferred = useDeferredValue(text);
@@ -53,6 +54,7 @@ export function ImportRecipe({ editing }: { editing?: Recipe }) {
 
   function save() {
     if (!parsed || !canSave) return;
+    setFull(false);
     const details = { ...parsed, name: finalName.slice(0, 120), servings: servingCount };
     if (editing) {
       // Same id and date, so links and shopping list entries for this recipe keep working.
@@ -63,7 +65,10 @@ export function ImportRecipe({ editing }: { editing?: Recipe }) {
       return;
     }
     const recipe = toRecipe(details, newRecipeId(), new Date().toISOString().slice(0, 10));
-    addMyRecipe(recipe);
+    if (!addMyRecipe(recipe)) {
+      setFull(true);
+      return;
+    }
     track("import_recipe", { ingredients: recipe.ingredients.length, steps: recipe.steps.length });
     router.push(recipeHref(recipe));
   }
@@ -141,6 +146,12 @@ export function ImportRecipe({ editing }: { editing?: Recipe }) {
           {!servingsOk && (
             <p id="import-servings-error" className="field-error">
               Servings must be a whole number from 1 to {MAX_SERVINGS}.
+            </p>
+          )}
+          {full && (
+            <p className="field-error" role="alert">
+              This device already holds {MAX_RECIPES} recipes, which is as many as it can keep.
+              Delete one from My recipes and try again.
             </p>
           )}
           {parsed.warnings.length > 0 && (
