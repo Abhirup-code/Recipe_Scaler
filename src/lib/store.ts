@@ -40,9 +40,26 @@ export function createStore<T>(key: string, fallback: T) {
     getServerSnapshot(): T {
       return fallback;
     },
-    /** Returns false when storage refused the write, so the value is live but not saved. */
+    /**
+     * Returns false when storage refused the write. The value is live either way.
+     *
+     * It used to be live in neither sense. getSnapshot re-read localStorage, found the raw text
+     * unchanged because the write never landed, and handed back the value the caller had just
+     * replaced, so the change snapped back on the next render. With site data blocked or in a
+     * private window that is every change in the app: saving a recipe, ticking a pantry item,
+     * switching to metric. The comment here promised the opposite.
+     *
+     * The value is kept in memory, paired with whatever storage actually holds now, so a later
+     * change from another tab still wins.
+     */
     set(value: T): boolean {
       const saved = writeJson(key, value);
+      cachedValue = value;
+      try {
+        cachedRaw = window.localStorage.getItem(key);
+      } catch {
+        cachedRaw = null;
+      }
       notify();
       return saved;
     },
