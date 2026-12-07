@@ -1,5 +1,5 @@
 import { formatAmount, formatDecimal, formatFraction, roundCount, unitLabel } from "@/lib/format";
-import { ROUNDS_UP_TO_NEXT_SCALE, convert } from "@/lib/units";
+import { G_PER, ML_PER, ROUNDS_UP_TO_NEXT_SCALE, bestVolumeUnit, bestWeightUnit, convert } from "@/lib/units";
 
 describe("formatFraction", () => {
   it.each([
@@ -152,5 +152,50 @@ describe("the label agrees with the number beside it", () => {
     expect(unitLabel("clove", 1.2, "us")).toBe("clove");
     expect(formatAmount(1.8, "clove", "us")).toBe("2");
     expect(unitLabel("clove", 1.8, "us")).toBe("cloves");
+  });
+});
+
+describe("the US scales switch before the number rounds up", () => {
+  // The same trap ROUNDS_UP_TO_NEXT_SCALE already closes for metric. formatFraction keeps a ⅞
+  // until the fraction passes 0.9375 and then writes the whole number, so an amount just under
+  // the next unit was printed as that unit spelled out the long way: "16 oz", "3 tsp", "4 tbsp".
+  const show = (qty: number, unit: Parameters<typeof formatAmount>[1]) =>
+    `${formatAmount(qty, unit, "us")} ${unitLabel(unit, qty, "us")}`.trim();
+
+  it.each([452, 453, 453.5])("%s g reads as a pound, not sixteen ounces", (grams) => {
+    const unit = bestWeightUnit(grams, "us");
+    expect(show(grams / G_PER[unit], unit)).toBe("1 lb");
+  });
+
+  it.each([449, 451])("%s g is still ounces", (grams) => {
+    expect(bestWeightUnit(grams, "us")).toBe("oz");
+  });
+
+  it.each([14.5, 14.6, 14.78])("%s ml reads as a tablespoon, not three teaspoons", (ml) => {
+    const unit = bestVolumeUnit(ml, "us");
+    expect(show(ml / ML_PER[unit], unit)).toBe("1 tbsp");
+  });
+
+  it.each([58.3, 59, 59.14])("%s ml reads as a quarter cup, not four tablespoons", (ml) => {
+    const unit = bestVolumeUnit(ml, "us");
+    expect(show(ml / ML_PER[unit], unit)).toBe("¼ cup");
+  });
+
+  it.each([14, 10, 5])("%s ml is still teaspoons", (ml) => {
+    expect(bestVolumeUnit(ml, "us")).toBe("tsp");
+  });
+
+  it("no US amount ever prints as the next unit written out", () => {
+    for (let ml = 1; ml < 300; ml += 0.25) {
+      const unit = bestVolumeUnit(ml, "us");
+      const text = show(ml / ML_PER[unit], unit);
+      expect(text).not.toBe("3 tsp");
+      expect(text).not.toBe("4 tbsp");
+      expect(text).not.toBe("16 tbsp");
+    }
+    for (let g = 1; g < 1000; g += 0.25) {
+      const unit = bestWeightUnit(g, "us");
+      expect(show(g / G_PER[unit], unit)).not.toBe("16 oz");
+    }
   });
 });
