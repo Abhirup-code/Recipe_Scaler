@@ -26,7 +26,7 @@ export function displayIngredient(
   const converted = convert({ qty: qty * factor, unit }, system, gramsPerCup);
   return {
     amount: formatAmount(converted.qty, converted.unit, system),
-    unit: unitLabel(converted.unit, converted.qty),
+    unit: unitLabel(converted.unit, converted.qty, system),
     name,
     note,
   };

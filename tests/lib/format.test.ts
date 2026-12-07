@@ -1,5 +1,5 @@
 import { formatAmount, formatDecimal, formatFraction, roundCount, unitLabel } from "@/lib/format";
-import { ROUNDS_UP_TO_NEXT_SCALE, convert } from "@/lib/units";
+import { G_PER, ML_PER, ROUNDS_UP_TO_NEXT_SCALE, bestVolumeUnit, bestWeightUnit, convert } from "@/lib/units";
 
 describe("formatFraction", () => {
   it.each([
@@ -116,3 +116,86 @@ describe("rounding never pushes an amount past its own scale", () => {
     expect(formatDecimal(ROUNDS_UP_TO_NEXT_SCALE - 0.1)).not.toBe("1000");
   });
 })
+
+describe("the label agrees with the number beside it", () => {
+  // formatFraction shows 1.04 as "1", because no kitchen fraction is nearer. unitLabel read the
+  // raw 1.04 and chose the plural, so the page said "1 cups". Scale-by-ingredient produces
+  // factors like this constantly: it divides what you have by what the recipe asks for.
+  it.each([1.0002, 1.02, 1.04, 1.06, 1.0624])("US: %s cup reads as singular", (qty) => {
+    expect(formatAmount(qty, "cup", "us")).toBe("1");
+    expect(unitLabel("cup", qty, "us")).toBe("cup");
+  });
+
+  it.each([0.95, 1, 1.0001])("US: %s cup is still singular", (qty) => {
+    expect(unitLabel("cup", qty, "us")).toBe("cup");
+  });
+
+  it.each([1.1, 1.5, 1.9, 2, 3.5])("US: %s cups is still plural", (qty) => {
+    expect(unitLabel("cup", qty, "us")).toBe("cups");
+  });
+
+  it("metric rounds to tenths, and the label follows that", () => {
+    expect(formatAmount(1.04, "l", "metric")).toBe("1");
+    expect(unitLabel("l", 1.04, "metric")).toBe("l");
+  });
+
+  it.each([
+    [1.04, "cup"],
+    [2.4, "cups"],
+    [1.6, "cups"],
+  ])("never prints a plural label beside a singular number (%s)", (qty, expected) => {
+    expect(unitLabel("cup", qty, "us")).toBe(expected);
+  });
+
+  it("counted things were already right and stay right", () => {
+    expect(formatAmount(1.2, "clove", "us")).toBe("1");
+    expect(unitLabel("clove", 1.2, "us")).toBe("clove");
+    expect(formatAmount(1.8, "clove", "us")).toBe("2");
+    expect(unitLabel("clove", 1.8, "us")).toBe("cloves");
+  });
+});
+
+describe("the US scales switch before the number rounds up", () => {
+  // The same trap ROUNDS_UP_TO_NEXT_SCALE already closes for metric. formatFraction keeps a ⅞
+  // until the fraction passes 0.9375 and then writes the whole number, so an amount just under
+  // the next unit was printed as that unit spelled out the long way: "16 oz", "3 tsp", "4 tbsp".
+  const show = (qty: number, unit: Parameters<typeof formatAmount>[1]) =>
+    `${formatAmount(qty, unit, "us")} ${unitLabel(unit, qty, "us")}`.trim();
+
+  it.each([452, 453, 453.5])("%s g reads as a pound, not sixteen ounces", (grams) => {
+    const unit = bestWeightUnit(grams, "us");
+    expect(show(grams / G_PER[unit], unit)).toBe("1 lb");
+  });
+
+  it.each([449, 451])("%s g is still ounces", (grams) => {
+    expect(bestWeightUnit(grams, "us")).toBe("oz");
+  });
+
+  it.each([14.5, 14.6, 14.78])("%s ml reads as a tablespoon, not three teaspoons", (ml) => {
+    const unit = bestVolumeUnit(ml, "us");
+    expect(show(ml / ML_PER[unit], unit)).toBe("1 tbsp");
+  });
+
+  it.each([58.3, 59, 59.14])("%s ml reads as a quarter cup, not four tablespoons", (ml) => {
+    const unit = bestVolumeUnit(ml, "us");
+    expect(show(ml / ML_PER[unit], unit)).toBe("¼ cup");
+  });
+
+  it.each([14, 10, 5])("%s ml is still teaspoons", (ml) => {
+    expect(bestVolumeUnit(ml, "us")).toBe("tsp");
+  });
+
+  it("no US amount ever prints as the next unit written out", () => {
+    for (let ml = 1; ml < 300; ml += 0.25) {
+      const unit = bestVolumeUnit(ml, "us");
+      const text = show(ml / ML_PER[unit], unit);
+      expect(text).not.toBe("3 tsp");
+      expect(text).not.toBe("4 tbsp");
+      expect(text).not.toBe("16 tbsp");
+    }
+    for (let g = 1; g < 1000; g += 0.25) {
+      const unit = bestWeightUnit(g, "us");
+      expect(show(g / G_PER[unit], unit)).not.toBe("16 oz");
+    }
+  });
+});

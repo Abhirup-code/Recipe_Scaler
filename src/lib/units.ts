@@ -32,16 +32,29 @@ export function toBase(qty: number, unit: Unit): number {
  */
 export const ROUNDS_UP_TO_NEXT_SCALE = 997.5;
 
+/**
+ * The US scales had the same problem and only a float-error margin of 0.01 to stand against it.
+ *
+ * formatFraction keeps a ⅞ until the fraction passes 0.9375, which is the midpoint between ⅞
+ * and a whole number, and then writes the whole number. So an amount just under a pound was
+ * converted to ounces, rounded up, and printed as "16 oz"; just under a tablespoon came out as
+ * "3 tsp" and just under a quarter cup as "4 tbsp". Each of those is the next unit up, spelled
+ * out the long way, which is what these functions exist to prevent.
+ *
+ * Switching one unit early by that much closes it: 452 g is "1 lb", not "16 oz".
+ */
+const ROUNDS_UP_FROM = 0.0625; // 1 - 0.9375
+
 export function bestVolumeUnit(ml: number, system: UnitSystem): VolumeUnit {
   if (system === "metric") return ml >= ROUNDS_UP_TO_NEXT_SCALE ? "l" : "ml";
-  if (ml < ML_PER.tbsp - 0.01) return "tsp";
-  if (ml < ML_PER.cup / 4 - 0.01) return "tbsp";
+  if (ml < ML_PER.tbsp - ROUNDS_UP_FROM * ML_PER.tsp) return "tsp";
+  if (ml < ML_PER.cup / 4 - ROUNDS_UP_FROM * ML_PER.tbsp) return "tbsp";
   return "cup";
 }
 
 export function bestWeightUnit(g: number, system: UnitSystem): WeightUnit {
   if (system === "metric") return g >= ROUNDS_UP_TO_NEXT_SCALE ? "kg" : "g";
-  return g >= G_PER.lb - 0.01 ? "lb" : "oz";
+  return g >= G_PER.lb - ROUNDS_UP_FROM * G_PER.oz ? "lb" : "oz";
 }
 
 export interface Amount {
