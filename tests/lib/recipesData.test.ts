@@ -5,7 +5,9 @@ import { MAX_SERVINGS } from "@/lib/limits";
 import { isMyRecipe } from "@/lib/myRecipes";
 
 const UNITS = new Set(["tsp", "tbsp", "cup", "ml", "l", "oz", "lb", "g", "kg", "piece", "clove", "can", "pinch", "bunch", "stalk"]);
-const publicDir = join(__dirname, "..", "..", "public");
+// import.meta.dirname for the same reason as vitest.config.ts: this is an ESM project and
+// __dirname only exists here because of how the file is currently transformed.
+const publicDir = join(import.meta.dirname, "..", "..", "public");
 
 describe.each(recipes.map((r) => [r.name, r] as const))("%s", (_, recipe) => {
   it("has both image sizes and alt text", () => {
