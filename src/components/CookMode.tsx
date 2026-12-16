@@ -38,8 +38,10 @@ export function CookMode({
   const openerRef = useRef<HTMLButtonElement>(null);
   const timerRef = useRef<StepTimerHandle>(null);
   const lock = useRef<WakeLockSentinelLike | null>(null);
+  const run = useRef(0);
 
   const close = useCallback(() => {
+    run.current += 1; // Any wake lock still being granted belongs to a session that is over.
     setOpen(false);
     setVoiceOn(false);
     stopSpeaking();
@@ -54,12 +56,21 @@ export function CookMode({
     setOpen(true);
     setVoiceSupported(getSpeechRecognition() !== null);
     onStart?.();
+    // Which run of cook mode this is. The browser can take a moment to grant a wake lock, and
+    // if the cook leaves in the meantime the grant still arrives: it was stored, close had
+    // already run, and nothing released it, so the screen stayed awake for good and the next
+    // start overwrote the only reference to it.
+    const session = ++run.current;
     try {
       const wakeLock = (navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<WakeLockSentinelLike> } }).wakeLock;
-      if (wakeLock) {
-        lock.current = await wakeLock.request("screen");
-        setAwake(true);
+      if (!wakeLock) return;
+      const sentinel = await wakeLock.request("screen");
+      if (session !== run.current) {
+        sentinel.release().catch(() => undefined); // Left before it arrived.
+        return;
       }
+      lock.current = sentinel;
+      setAwake(true);
     } catch {
       setAwake(false); // Not allowed (low battery, unsupported browser): cook mode still works.
     }
@@ -113,6 +124,17 @@ export function CookMode({
     track("enable_voice");
     if (steps[index]) speak(steps[index].text);
   }
+
+  // Leaving the page while cook mode is open is the other way the lock outlived its session:
+  // close() runs on Exit, Escape and Done, and on none of them.
+  useEffect(
+    () => () => {
+      run.current += 1;
+      lock.current?.release().catch(() => undefined);
+      lock.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!open) return;

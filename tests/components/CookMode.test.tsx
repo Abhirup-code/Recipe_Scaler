@@ -75,3 +75,49 @@ describe("CookMode callbacks", () => {
     expect(onFinish).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("the wake lock does not outlive cook mode", () => {
+  const deferredWakeLock = () => {
+    let grant!: (s: { release: () => Promise<void> }) => void;
+    const released: number[] = [];
+    let made = 0;
+    const request = () =>
+      new Promise<{ release: () => Promise<void> }>((resolve) => {
+        const id = ++made;
+        grant = () => resolve({ release: async () => void released.push(id) });
+      });
+    Object.defineProperty(navigator, "wakeLock", { value: { request }, configurable: true });
+    return { grant: () => grant({ release: async () => void released.push(1) }), released };
+  };
+
+  it("releases a lock granted after the cook has already left", async () => {
+    const { grant, released } = deferredWakeLock();
+    render(<CookMode title="Dal" steps={[{ text: "One." }, { text: "Two." }]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Start cook mode" }));
+    await userEvent.click(screen.getByRole("button", { name: "Exit" }));
+    // The browser grants it now, after close() has run.
+    grant();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(released).not.toEqual([]);
+  });
+
+  it("releases the lock when the page goes away with cook mode still open", async () => {
+    const { grant, released } = deferredWakeLock();
+    const view = render(<CookMode title="Dal" steps={[{ text: "One." }]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Start cook mode" }));
+    grant();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(released).toEqual([]); // still cooking
+    view.unmount();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(released).not.toEqual([]);
+  });
+
+  it("still keeps the screen awake while cooking", async () => {
+    const { grant } = deferredWakeLock();
+    render(<CookMode title="Dal" steps={[{ text: "One." }]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Start cook mode" }));
+    grant();
+    expect(await screen.findByText(/screen stays on/)).toBeInTheDocument();
+  });
+});
