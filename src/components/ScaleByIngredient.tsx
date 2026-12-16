@@ -1,11 +1,9 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { MAX_SERVINGS, MIN_SERVINGS } from "@/lib/limits";
 import { canScaleBy, defaultInputUnit, factorFor, inputUnits } from "@/lib/scaleBy";
 import type { Recipe, Unit, UnitSystem } from "@/lib/types";
-import { MAX_SERVINGS } from "./ServingsStepper";
-
-const MIN_SERVINGS = 0.5;
 
 /**
  * "I only have 300 g of lentils": pick an ingredient, enter how much you have,
@@ -46,7 +44,7 @@ export function ScaleByIngredient({
       return;
     }
     if (servings < MIN_SERVINGS) {
-      setError("That is less than half a serving. Try a larger amount.");
+      setError(`That is less than the ${MIN_SERVINGS}-serving minimum. Try a larger amount.`);
       return;
     }
     setError(null);
