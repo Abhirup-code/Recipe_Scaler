@@ -44,6 +44,9 @@
     "vitest": "5.0.5"
   },
   "overrides": {
+    "sharp": {
+      "semver": "^7.8.6"
+    },
     "typescript": "$typescript"
   }
 }
