@@ -163,6 +163,10 @@ const ING_HEADING = /^\s*#*\s*ingredients?\s*:?\s*$/i;
 const STEP_HEADING = /^\s*#*\s*(instructions?|directions?|method|steps?|preparation)\s*:?\s*$/i;
 const SERVES = /^\s*(?:serves|servings?|yield|makes)\s*:?\s*(\d+)/i;
 
+// "For the sauce:" or "Filling:" inside the ingredient list. It names a group and is not something
+// to buy, but it was imported as an ingredient, so it was on the shopping list as well.
+const GROUP_HEADING = /^(?:[^,()\d]{1,60}:|for the [^,()\d]{1,50})$/i;
+
 export interface ParsedRecipe {
   name: string;
   servings: number;
@@ -223,7 +227,9 @@ export function parseRecipeText(input: string): ParsedRecipe {
     if (hasHeadings) {
       if (section === "intro") {
         if (!name) name = text;
-      } else if (section === "ingredients") ingredients.push(parseIngredient(text));
+      } else if (section === "ingredients") {
+        if (!GROUP_HEADING.test(text)) ingredients.push(parseIngredient(text));
+      }
       else steps.push({ text, minutes: stepMinutes(text) });
       continue;
     }

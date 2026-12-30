@@ -392,3 +392,17 @@ describe("a mixed number written with a hyphen", () => {
     expect(stepMinutes("Rest 5-10 minutes.")).toBe(5);
   });
 });
+
+describe("groups inside the ingredient list", () => {
+  it("does not import the group's title as something to buy", () => {
+    const { ingredients } = parseRecipeText(
+      "Tacos\nIngredients\nFor the sauce:\n1 cup yogurt\nFilling:\n2 onions\nFor the topping\nSalt, to taste\nInstructions\nMix.",
+    );
+    expect(ingredients.map((i) => i.name)).toEqual(["yogurt", "onions", "Salt"]);
+  });
+
+  it("keeps an ingredient that has a colon in it", () => {
+    const { ingredients } = parseRecipeText("Dip\nIngredients\nOptional: chives\n2 cups yogurt:\nInstructions\nMix.");
+    expect(ingredients).toHaveLength(2);
+  });
+});
