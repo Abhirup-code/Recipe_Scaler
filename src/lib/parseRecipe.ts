@@ -119,7 +119,11 @@ export function parseIngredient(line: string): Ingredient {
     const { name, note } = splitNote(text);
     return note ? { name, note } : { name };
   }
-  const unit = parseUnit(amount.rest);
+  // "1 (14 oz) can tomatoes" puts the size between the amount and the unit. Move it behind the unit,
+  // where the same line written "1 can (14 oz) tomatoes" already has it.
+  const size = /^(\([^)]*\))\s*(.+)$/.exec(amount.rest);
+  const sized = size && parseUnit(size[2]!);
+  const unit = sized ? { unit: sized.unit, rest: `${size[1]} ${sized.rest}` } : parseUnit(amount.rest);
   const { name, note } = splitNote(unit ? unit.rest : amount.rest);
   const ingredient: Ingredient = { qty: Math.round(amount.qty * 1000) / 1000, name: name || "ingredient" };
   if (unit) ingredient.unit = unit.unit;
