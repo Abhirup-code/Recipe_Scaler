@@ -45,7 +45,7 @@ const DENSITY: ReadonlyArray<readonly [RegExp, number]> = [
 ];
 
 const QTY_RE = new RegExp(
-  `^(?:(\\d+)\\s+(\\d+)\\s*/\\s*(\\d+)|(\\d+)\\s*([${VULGAR_CHARS}])|(\\d+)\\s*/\\s*(\\d+)|([${VULGAR_CHARS}])|([1-9]\\d{0,2}(?:,\\d{3})+(?!\\d)|\\d+(?:[.,]\\d+)?))`,
+  `^(?:(\\d+)(?:\\s+|-(?=\\d+\\s*/))(\\d+)\\s*/\\s*(\\d+)|(\\d+)\\s*([${VULGAR_CHARS}])|(\\d+)\\s*/\\s*(\\d+)|([${VULGAR_CHARS}])|([1-9]\\d{0,2}(?:,\\d{3})+(?!\\d)|\\d+(?:[.,]\\d+)?))`,
 );
 
 // The tail of a range, built from the same fraction set the amounts are read with. Writing the
@@ -58,7 +58,11 @@ export function parseQuantity(text: string): { qty: number; rest: string } | nul
   const m = QTY_RE.exec(text);
   if (!m) return null;
   let qty: number;
-  if (m[1]) qty = Number(m[1]) + Number(m[2]) / Number(m[3]);
+  // "1-1/2 cups" is one and a half, the way many US recipes print it, and was read as "from 1 to
+  // 1/2". A range cannot run backwards, so a fraction below one after a hyphen belongs to the
+  // number in front. "1-3/2" is left to mean what it says.
+  if (m[1] && /^\d+-/.test(m[0]) && Number(m[2]) >= Number(m[3])) qty = Number(m[1]);
+  else if (m[1]) qty = Number(m[1]) + Number(m[2]) / Number(m[3]);
   else if (m[4]) qty = Number(m[4]) + VULGAR[m[5]!]!;
   else if (m[6]) qty = Number(m[6]) / Number(m[7]);
   else if (m[8]) qty = VULGAR[m[8]]!;
@@ -133,7 +137,7 @@ export function parseIngredient(line: string): Ingredient {
 // The same shapes of number the ingredient parser already reads. The old duration patterns
 // understood only plain digits, so "1 1/2 hours" matched at the "2" and timed 2 hours, and
 // "1½ hours" matched nothing at all. Both are ordinary ways to write a rising time.
-const AMOUNT = `(?:\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*[${VULGAR_CHARS}]|\\d+\\s*/\\s*\\d+|[${VULGAR_CHARS}]|\\d+(?:[.,]\\d+)?)`;
+const AMOUNT = `(?:\\d+(?:\\s+|-)\\d+\\s*/\\s*\\d+|\\d+\\s*[${VULGAR_CHARS}]|\\d+\\s*/\\s*\\d+|[${VULGAR_CHARS}]|\\d+(?:[.,]\\d+)?)`;
 const RANGE = `(?:\\s*(?:-|–|to)\\s*${AMOUNT})?`; // "10-12 minutes" times the shorter one
 const HOURS = new RegExp(`(${AMOUNT})${RANGE}\\s*(?:hours?|hrs?)\\b`, "i");
 const MINUTES = new RegExp(`(${AMOUNT})${RANGE}\\s*(?:minutes?|mins?)\\b`, "i");

@@ -7,6 +7,8 @@ All notable changes to Recipe Scaler are listed here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- "1-1/2 cups" is one and a half cups, as many US recipes print it. It was read as a range and imported as 1. Step
+  times written that way are right too.
 - "1,500 g flour" is fifteen hundred grams. The comma was read as a decimal point, so it imported as 1.5 g.
   "2,5 kg" is still two and a half.
 - "1.5 cups flour" imports as 1.5 cups. The "1." was taken for a list number and removed, which left 5 cups.

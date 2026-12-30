@@ -17,6 +17,9 @@ describe("parseQuantity", () => {
     ["1,500 g flour", 1500],
     ["1,250,000 lentils", 1250000],
     ["2-3 cloves garlic", 2],
+    ["1-1/2 cups flour", 1.5],
+    ["2-3/4 cups flour", 2.75],
+    ["1-1 1/2 cups flour", 1],
     ["2 to 3 cloves garlic", 2],
   ])("reads %j as %s", (text, qty) => {
     expect(parseQuantity(text)?.qty).toBeCloseTo(qty);
@@ -373,5 +376,16 @@ describe("list numbers and decimals", () => {
   it("still removes a list number", () => {
     expect(first("1. 2 cups flour")).toMatchObject({ qty: 2, unit: "cup" });
     expect(first("2) 1.5 cups flour")).toMatchObject({ qty: 1.5, unit: "cup" });
+  });
+});
+
+describe("a mixed number written with a hyphen", () => {
+  it("keeps the ingredient's name and unit", () => {
+    expect(parseIngredient("1-1/2 cups sugar")).toEqual({ qty: 1.5, unit: "cup", name: "sugar", gramsPerCup: 200 });
+  });
+
+  it("times a step the same way", () => {
+    expect(stepMinutes("Rise for 1-1/2 hours.")).toBe(90);
+    expect(stepMinutes("Rest 5-10 minutes.")).toBe(5);
   });
 });
