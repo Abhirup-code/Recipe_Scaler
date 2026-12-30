@@ -12,6 +12,10 @@ describe("parseQuantity", () => {
     ["¾ cup milk", 0.75],
     ["2.5 kg potatoes", 2.5],
     ["2,5 kg potatoes", 2.5],
+    ["2,25 kg potatoes", 2.25],
+    ["0,125 l milk", 0.125],
+    ["1,500 g flour", 1500],
+    ["1,250,000 lentils", 1250000],
     ["2-3 cloves garlic", 2],
     ["2 to 3 cloves garlic", 2],
   ])("reads %j as %s", (text, qty) => {

@@ -7,6 +7,8 @@ All notable changes to Recipe Scaler are listed here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- "1,500 g flour" is fifteen hundred grams. The comma was read as a decimal point, so it imported as 1.5 g.
+  "2,5 kg" is still two and a half.
 - "1.5 cups flour" imports as 1.5 cups. The "1." was taken for a list number and removed, which left 5 cups.
 - Step timers read amounts the way the ingredient lines always have. "Rise for 1 1/2 hours"
   matched at the 2 and timed two hours, and "1½ hours" matched nothing and got no timer at all.

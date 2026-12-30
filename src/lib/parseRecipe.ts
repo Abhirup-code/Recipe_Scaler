@@ -45,7 +45,7 @@ const DENSITY: ReadonlyArray<readonly [RegExp, number]> = [
 ];
 
 const QTY_RE = new RegExp(
-  `^(?:(\\d+)\\s+(\\d+)\\s*/\\s*(\\d+)|(\\d+)\\s*([${VULGAR_CHARS}])|(\\d+)\\s*/\\s*(\\d+)|([${VULGAR_CHARS}])|(\\d+(?:[.,]\\d+)?))`,
+  `^(?:(\\d+)\\s+(\\d+)\\s*/\\s*(\\d+)|(\\d+)\\s*([${VULGAR_CHARS}])|(\\d+)\\s*/\\s*(\\d+)|([${VULGAR_CHARS}])|([1-9]\\d{0,2}(?:,\\d{3})+(?!\\d)|\\d+(?:[.,]\\d+)?))`,
 );
 
 // The tail of a range, built from the same fraction set the amounts are read with. Writing the
@@ -62,6 +62,8 @@ export function parseQuantity(text: string): { qty: number; rest: string } | nul
   else if (m[4]) qty = Number(m[4]) + VULGAR[m[5]!]!;
   else if (m[6]) qty = Number(m[6]) / Number(m[7]);
   else if (m[8]) qty = VULGAR[m[8]]!;
+  // Three digits after a comma are thousands, "1,500 g". One or two are a decimal, "2,5 kg".
+  else if (/^[1-9]\d{0,2}(?:,\d{3})+$/.test(m[9]!)) qty = Number(m[9]!.replaceAll(",", ""));
   else qty = Number(m[9]!.replace(",", "."));
   if (!Number.isFinite(qty) || qty <= 0) return null;
   let rest = text.slice(m[0].length);
