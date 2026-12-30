@@ -357,3 +357,17 @@ describe("a title that starts with a number", () => {
     expect(parsed.ingredients.map((i) => i.name)).toEqual(["flour", "salt"]);
   });
 });
+
+describe("list numbers and decimals", () => {
+  const first = (line: string) => parseRecipeText(`Bread\nIngredients\n${line}\nInstructions\nBake.`).ingredients[0];
+
+  it("does not take the front off a decimal amount", () => {
+    expect(first("1.5 cups flour")).toMatchObject({ qty: 1.5, unit: "cup", name: "flour" });
+    expect(first("- 0.5 tsp salt")).toMatchObject({ qty: 0.5, unit: "tsp" });
+  });
+
+  it("still removes a list number", () => {
+    expect(first("1. 2 cups flour")).toMatchObject({ qty: 2, unit: "cup" });
+    expect(first("2) 1.5 cups flour")).toMatchObject({ qty: 1.5, unit: "cup" });
+  });
+});

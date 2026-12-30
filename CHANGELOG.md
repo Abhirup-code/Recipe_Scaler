@@ -7,6 +7,7 @@ All notable changes to Recipe Scaler are listed here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- "1.5 cups flour" imports as 1.5 cups. The "1." was taken for a list number and removed, which left 5 cups.
 - Step timers read amounts the way the ingredient lines always have. "Rise for 1 1/2 hours"
   matched at the 2 and timed two hours, and "1½ hours" matched nothing and got no timer at all.
 - A unit written as a capital letter is read as a unit. "1 C flour", "2 L water" and

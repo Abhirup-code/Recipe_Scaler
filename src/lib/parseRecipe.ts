@@ -146,7 +146,9 @@ export function stepMinutes(text: string): number | undefined {
   return total > 0 && total <= 24 * 60 ? total : undefined;
 }
 
-const BULLET = /^\s*(?:[-*•·▪◦]|\d+[.)]|step\s*\d+\s*[:.)-]?)\s*/i;
+// "1." is a list number, but not when a digit follows it: "1.5 cups flour" lost its "1." and was
+// imported as 5 cups.
+const BULLET = /^\s*(?:[-*•·▪◦]|\d+[.)](?!\d)|step\s*\d+\s*[:.)-]?)\s*/i;
 const ING_HEADING = /^\s*#*\s*ingredients?\s*:?\s*$/i;
 const STEP_HEADING = /^\s*#*\s*(instructions?|directions?|method|steps?|preparation)\s*:?\s*$/i;
 const SERVES = /^\s*(?:serves|servings?|yield|makes)\s*:?\s*(\d+)/i;
