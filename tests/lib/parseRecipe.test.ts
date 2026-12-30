@@ -48,6 +48,9 @@ describe("parseIngredient", () => {
     ["1 (14 oz) can tomatoes", { qty: 1, unit: "can", name: "tomatoes", note: "14 oz" }],
     ["2 (400g) tins of chickpeas, drained", { qty: 2, unit: "can", name: "chickpeas", note: "drained, 400g" }],
     ["2 (large) eggs", { qty: 2, name: "eggs", note: "large" }],
+    ["1-inch piece ginger, grated", { qty: 1, name: "piece ginger", note: "grated, 1-inch" }],
+    ["2 cm knob of ginger", { qty: 1, name: "knob of ginger", note: "2 cm" }],
+    ["1 (1-inch) piece ginger", { qty: 1, name: "piece ginger", note: "1-inch" }],
     ["2 large eggs", { qty: 2, name: "large eggs" }],
     ["1 cup brown sugar", { qty: 1, unit: "cup", name: "brown sugar", gramsPerCup: 220 }],
     ["Salt, to taste", { name: "Salt", note: "to taste" }],
@@ -405,4 +408,11 @@ describe("groups inside the ingredient list", () => {
     const { ingredients } = parseRecipeText("Dip\nIngredients\nOptional: chives\n2 cups yogurt:\nInstructions\nMix.");
     expect(ingredients).toHaveLength(2);
   });
+});
+
+it("takes a length of ginger as an ingredient when there are no headings", () => {
+  const r = parseRecipeText("Ginger tea\n1-inch piece ginger\n2 cups water\nSimmer for 10 minutes.");
+  expect(r.name).toBe("Ginger tea");
+  expect(r.ingredients).toHaveLength(2);
+  expect(r.steps).toHaveLength(1);
 });

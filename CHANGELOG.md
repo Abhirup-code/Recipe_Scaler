@@ -7,6 +7,7 @@ All notable changes to Recipe Scaler are listed here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- "1-inch piece ginger" is one piece of ginger, with the length kept as a note. It imported as "-inch piece ginger".
 - "For the sauce:" in an ingredient list is a heading. It was imported as an ingredient with no amount, which put it
   on the shopping list.
 - "1 (14 oz) can tomatoes" is a can of tomatoes. With the size in front of the unit, the unit became part of the name,

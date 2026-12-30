@@ -111,9 +111,14 @@ function splitNote(text: string): { name: string; note?: string } {
   return { name: name.replace(/\s+/g, " "), note };
 }
 
+const LENGTH = /^(\d+(?:[ -]\d+\/\d+|\/\d+|\.\d+)?[- ]?(?:inch(?:es)?|in\.|cm|"))\s+((?:piece|knob|length|stick)s?\s.*)$/i;
+
 /** One ingredient line: "1 1/2 cups all-purpose flour, sifted" or "Salt, to taste". */
 export function parseIngredient(line: string): Ingredient {
-  const text = line.trim();
+  // "1-inch piece ginger" is one piece, an inch long. Reading the amount first gave a quantity of 1
+  // and an ingredient called "-inch piece ginger".
+  const length = LENGTH.exec(line.trim());
+  const text = length ? `1 ${length[2]} (${length[1]})` : line.trim();
   const amount = parseQuantity(text);
   if (!amount) {
     const { name, note } = splitNote(text);
@@ -185,7 +190,7 @@ export interface ParsedRecipe {
 const PHRASE_NUMBER = /^\s*\d+(?:[.,]\d+)?\s*[-–]\s*\p{L}/u;
 
 function looksMeasured(text: string): boolean {
-  return !PHRASE_NUMBER.test(text) && parseQuantity(text) !== null;
+  return LENGTH.test(text) || (!PHRASE_NUMBER.test(text) && parseQuantity(text) !== null);
 }
 
 /**
